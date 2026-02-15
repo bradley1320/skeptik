@@ -860,3 +860,4 @@ CLIENT_URL=http://localhost:5173
 - Redis-backed rate limiting (replace in-memory if scaling to multiple instances)
 - Monitoring / error tracking (Sentry, Datadog)
 - Scan ruleset versioning in metadata
+- Beta tester tier (invite-only unlimited access, no Stripe required)

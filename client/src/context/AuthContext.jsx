@@ -1,0 +1,82 @@
+import { createContext, useState, useEffect } from 'react'
+import * as authService from '../services/auth'
+import api from '../services/api'
+
+export const AuthContext = createContext(null)
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null)
+  const [accessToken, setAccessToken] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  // Set up axios interceptor to add Authorization header
+  useEffect(() => {
+    const interceptor = api.interceptors.request.use((config) => {
+      if (accessToken) {
+        config.headers.Authorization = `Bearer ${accessToken}`
+      }
+      return config
+    })
+    return () => api.interceptors.request.eject(interceptor)
+  }, [accessToken])
+
+  // Silent refresh on app load (rehydration)
+  useEffect(() => {
+    async function rehydrate() {
+      try {
+        const data = await authService.refreshToken()
+        setAccessToken(data.accessToken)
+        const profileRes = await api.get('/users/me', {
+          headers: { Authorization: `Bearer ${data.accessToken}` },
+        })
+        setUser(profileRes.data)
+      } catch {
+        setUser(null)
+        setAccessToken(null)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    rehydrate()
+  }, [])
+
+  const handleLogin = async (email, password) => {
+    const data = await authService.login(email, password)
+    setUser(data.user)
+    setAccessToken(data.accessToken)
+    setError(null)
+    return data
+  }
+
+  const handleRegister = async (email, password) => {
+    const data = await authService.register(email, password)
+    setUser(data.user)
+    setAccessToken(data.accessToken)
+    setError(null)
+    return data
+  }
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout()
+    } catch {
+      // Ignore logout errors
+    }
+    setUser(null)
+    setAccessToken(null)
+  }
+
+  const value = {
+    user,
+    accessToken,
+    isLoading,
+    error,
+    login: handleLogin,
+    register: handleRegister,
+    logout: handleLogout,
+    setUser,
+  }
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}

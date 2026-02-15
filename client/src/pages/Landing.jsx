@@ -6,23 +6,7 @@ function Landing() {
   const { result: scanResult, isLoading, error, submitScan, resetScan } = useScan()
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 text-white">
-      {/* Navbar */}
-      <nav className="sticky top-0 z-50 bg-slate-900/95 backdrop-blur border-b border-slate-700/50">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl" role="img" aria-label="shield">&#x1F6E1;</span>
-            <span className="text-xl font-bold tracking-tight text-white">ScamShield</span>
-          </div>
-          <a
-            href="#scan"
-            className="text-sm font-medium text-emerald-400 hover:text-emerald-300 transition-colors"
-          >
-            Check a Posting
-          </a>
-        </div>
-      </nav>
-
+    <div className="text-white">
       {/* Hero Section */}
       <section className="py-20 md:py-32">
         <div className="max-w-6xl mx-auto px-4 text-center">
