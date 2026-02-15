@@ -96,7 +96,37 @@ function makeController(authService) {
     }
   }
 
-  return { register, login, refresh, logout };
+  async function verifyEmail(req, res, next) {
+    try {
+      const { token } = req.query;
+
+      if (!token) {
+        return error(res, 'VALIDATION_ERROR', 'Verification token is required', 400);
+      }
+
+      const result = await authService.verifyEmail(token);
+      return success(res, result);
+    } catch (err) {
+      if (err.code === 'INVALID_TOKEN' || err.code === 'TOKEN_EXPIRED') {
+        return error(res, err.code, err.message, err.statusCode);
+      }
+      next(err);
+    }
+  }
+
+  async function resendVerification(req, res, next) {
+    try {
+      const result = await authService.resendVerification(req.user.userId);
+      return success(res, result);
+    } catch (err) {
+      if (err.code === 'NOT_FOUND' || err.code === 'ALREADY_VERIFIED') {
+        return error(res, err.code, err.message, err.statusCode);
+      }
+      next(err);
+    }
+  }
+
+  return { register, login, refresh, logout, verifyEmail, resendVerification };
 }
 
 module.exports = makeController;

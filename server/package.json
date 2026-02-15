@@ -24,6 +24,7 @@
     "helmet": "^8.0.0",
     "jsdom": "^25.0.0",
     "jsonwebtoken": "^9.0.2",
+    "resend": "^6.9.2",
     "stripe": "^17.0.0"
   },
   "devDependencies": {

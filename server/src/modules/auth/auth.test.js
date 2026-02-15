@@ -15,6 +15,10 @@ jest.mock('bcrypt', () => ({
   compare: jest.fn(),
 }));
 
+jest.mock('../../services/email', () => ({
+  sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+}));
+
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
@@ -44,6 +48,7 @@ describe('POST /api/auth/register', () => {
       id: 'new-user-id',
       email: 'new@test.com',
       tier: 'FREE',
+      emailVerified: false,
       passwordHash: '$2b$12$hashedpassword',
       createdAt: new Date().toISOString(),
     };
@@ -216,5 +221,113 @@ describe('POST /api/auth/logout', () => {
         expect(refreshCookie).toMatch(/refreshToken=;|refreshToken=$/);
       }
     }
+  });
+});
+
+describe('GET /api/auth/verify-email', () => {
+  test('verifies email with valid token (200)', async () => {
+    const crypto = require('crypto');
+    const rawToken = 'a'.repeat(64); // simulate hex token
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-id-1',
+      email: 'test@test.com',
+      emailVerified: false,
+      verifyToken: hashedToken,
+      verifyTokenExp: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
+    mockPrisma.user.update.mockResolvedValue({});
+
+    const res = await request(app)
+      .get(`/api/auth/verify-email?token=${rawToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Email verified successfully');
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-id-1' },
+      data: { emailVerified: true, verifyToken: null, verifyTokenExp: null },
+    });
+  });
+
+  test('rejects missing token (400)', async () => {
+    const res = await request(app).get('/api/auth/verify-email');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+  });
+
+  test('rejects invalid token (400)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+
+    const res = await request(app).get('/api/auth/verify-email?token=bad-token');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVALID_TOKEN');
+  });
+
+  test('rejects expired token (400)', async () => {
+    const crypto = require('crypto');
+    const rawToken = 'b'.repeat(64);
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-id-2',
+      email: 'expired@test.com',
+      emailVerified: false,
+      verifyToken: hashedToken,
+      verifyTokenExp: new Date(Date.now() - 1000), // expired
+    });
+
+    const res = await request(app).get(`/api/auth/verify-email?token=${rawToken}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('TOKEN_EXPIRED');
+  });
+});
+
+describe('POST /api/auth/resend-verification', () => {
+  test('sends verification email for unverified user (200)', async () => {
+    const token = makeToken();
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id',
+      email: 'test@test.com',
+      emailVerified: false,
+    });
+    mockPrisma.user.update.mockResolvedValue({});
+
+    const { sendVerificationEmail } = require('../../services/email');
+
+    const res = await request(app)
+      .post('/api/auth/resend-verification')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Verification email sent');
+    expect(sendVerificationEmail).toHaveBeenCalled();
+  });
+
+  test('rejects already verified user (400)', async () => {
+    const token = makeToken();
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id',
+      email: 'test@test.com',
+      emailVerified: true,
+    });
+
+    const res = await request(app)
+      .post('/api/auth/resend-verification')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('ALREADY_VERIFIED');
+  });
+
+  test('rejects unauthenticated request (401)', async () => {
+    const res = await request(app).post('/api/auth/resend-verification');
+
+    expect(res.status).toBe(401);
   });
 });

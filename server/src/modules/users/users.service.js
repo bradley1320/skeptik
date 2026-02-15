@@ -9,6 +9,7 @@ class UsersService {
       select: {
         id: true,
         email: true,
+        emailVerified: true,
         tier: true,
         stripeCustomerId: true,
         createdAt: true,
@@ -31,6 +32,7 @@ class UsersService {
       select: {
         id: true,
         email: true,
+        emailVerified: true,
         tier: true,
         stripeCustomerId: true,
         createdAt: true,

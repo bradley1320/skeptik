@@ -18,6 +18,9 @@ const config = {
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
     proPriceId: process.env.STRIPE_PRO_PRICE_ID,
   },
+  resend: {
+    apiKey: process.env.RESEND_API_KEY,
+  },
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
 };
 

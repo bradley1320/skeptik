@@ -27,6 +27,22 @@ function createAuthRouter(prisma) {
   router.post('/login', authLimiter, controller.login);
   router.post('/refresh', authLimiter, controller.refresh);
   router.post('/logout', authenticate, controller.logout);
+  router.get('/verify-email', controller.verifyEmail);
+
+  const resendLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    keyGenerator: (req) => req.user?.userId || req.ip,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Too many attempts. Please try again later.',
+      });
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+  router.post('/resend-verification', authenticate, resendLimiter, controller.resendVerification);
 
   return router;
 }

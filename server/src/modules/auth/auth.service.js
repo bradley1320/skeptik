@@ -1,8 +1,11 @@
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const config = require('../../config');
+const { sendVerificationEmail } = require('../../services/email');
 
 const SALT_ROUNDS = 12;
+const VERIFY_TOKEN_EXPIRY_HOURS = 24;
 
 class AuthService {
   constructor(prisma) {
@@ -25,14 +28,23 @@ class AuthService {
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const verifyToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const verifyTokenExp = new Date(Date.now() + VERIFY_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
+
     const user = await this.prisma.user.create({
-      data: { email: normalizedEmail, passwordHash },
+      data: { email: normalizedEmail, passwordHash, verifyToken, verifyTokenExp },
+    });
+
+    // Fire-and-forget — registration doesn't fail if email fails
+    sendVerificationEmail(normalizedEmail, rawToken).catch((err) => {
+      console.error('Failed to send verification email:', err.message);
     });
 
     const tokens = await this._generateTokens(user);
 
     return {
-      user: { id: user.id, email: user.email, tier: user.tier, createdAt: user.createdAt },
+      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, createdAt: user.createdAt },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
@@ -63,7 +75,7 @@ class AuthService {
     const tokens = await this._generateTokens(user);
 
     return {
-      user: { id: user.id, email: user.email, tier: user.tier, createdAt: user.createdAt },
+      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, createdAt: user.createdAt },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
@@ -130,6 +142,70 @@ class AuthService {
     await this.prisma.refreshToken.deleteMany({
       where: { token: refreshToken },
     });
+  }
+
+  async verifyEmail(rawToken) {
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    const user = await this.prisma.user.findUnique({
+      where: { verifyToken: hashedToken },
+    });
+
+    if (!user) {
+      const err = new Error('Invalid or expired verification token');
+      err.code = 'INVALID_TOKEN';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (user.emailVerified) {
+      return { message: 'Email already verified' };
+    }
+
+    if (user.verifyTokenExp < new Date()) {
+      const err = new Error('Verification token has expired');
+      err.code = 'TOKEN_EXPIRED';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerified: true, verifyToken: null, verifyTokenExp: null },
+    });
+
+    return { message: 'Email verified successfully' };
+  }
+
+  async resendVerification(userId) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+
+    if (!user) {
+      const err = new Error('User not found');
+      err.code = 'NOT_FOUND';
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (user.emailVerified) {
+      const err = new Error('Email is already verified');
+      err.code = 'ALREADY_VERIFIED';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const verifyToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const verifyTokenExp = new Date(Date.now() + VERIFY_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { verifyToken, verifyTokenExp },
+    });
+
+    await sendVerificationEmail(user.email, rawToken);
+
+    return { message: 'Verification email sent' };
   }
 
   async _generateTokens(user) {
