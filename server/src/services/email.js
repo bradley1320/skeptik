@@ -12,11 +12,11 @@ async function sendVerificationEmail(email, token) {
   const verifyUrl = `${config.clientUrl}/verify-email?token=${token}`;
 
   await resend.emails.send({
-    from: 'ScamShield <onboarding@resend.dev>',
+    from: 'Skeptik <onboarding@resend.dev>',
     to: email,
-    subject: 'Verify your ScamShield email',
+    subject: 'Verify your Skeptik email',
     html: `
-      <h2>Welcome to ScamShield!</h2>
+      <h2>Welcome to Skeptik!</h2>
       <p>Click the link below to verify your email address:</p>
       <p><a href="${verifyUrl}">Verify Email</a></p>
       <p>This link expires in 24 hours.</p>

@@ -122,7 +122,7 @@ async function scrapeUrl(url) {
         maxBodyLength: 2 * 1024 * 1024,
         maxRedirects: 0,
         headers: {
-          'User-Agent': 'ScamShield/1.0 (Job Posting Analyzer)',
+          'User-Agent': 'Skeptik/1.0 (Job Posting Analyzer)',
           'Accept': 'text/html',
         },
         responseType: 'text',

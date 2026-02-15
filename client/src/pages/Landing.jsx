@@ -174,7 +174,7 @@ function Landing() {
       {/* Footer */}
       <footer className="py-10 border-t border-slate-700/50">
         <div className="max-w-6xl mx-auto px-4 text-center text-slate-500 text-sm">
-          &copy; 2026 ScamShield. Protect yourself from job scams.
+          &copy; 2026 Skeptik. Protect yourself from job scams.
         </div>
       </footer>
     </div>

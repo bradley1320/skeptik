@@ -1,5 +1,5 @@
 /**
- * ScamShield Scanner Service
+ * Skeptik Scanner Service
  * Orchestrates rule checking, scoring, and verdict determination.
  */
 

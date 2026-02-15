@@ -1,4 +1,4 @@
-# ScamShield
+# Skeptik
 
 AI-powered job scam checker. Paste a job posting and get an instant trust score with itemized red flags.
 
@@ -30,8 +30,8 @@ AI-powered job scam checker. Paste a job posting and get an instant trust score 
 
 1. Clone the repo:
    ```bash
-   git clone git@github.com:bradley1320/scamshield.git
-   cd scamshield
+   git clone git@github.com:bradley1320/skeptik.git
+   cd skeptik
    ```
 
 2. Install dependencies:
@@ -62,7 +62,7 @@ AI-powered job scam checker. Paste a job posting and get an instant trust score 
 ## Project Structure
 
 ```
-scamshield/
+skeptik/
 ├── client/          # React frontend
 ├── server/          # Express backend
 ├── docs/            # Project spec and reviews

@@ -63,7 +63,7 @@ export default function Signup() {
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2">
             <span className="text-2xl" role="img" aria-label="shield">&#x1F6E1;</span>
-            <span className="text-xl font-bold tracking-tight text-white">ScamShield</span>
+            <span className="text-xl font-bold tracking-tight text-white">Skeptik</span>
           </Link>
         </div>
 

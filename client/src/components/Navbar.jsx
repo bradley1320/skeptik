@@ -19,7 +19,7 @@ export default function Navbar() {
       <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
           <HiShieldCheck className="text-emerald-400 text-2xl" />
-          <span className="text-xl font-bold tracking-tight text-white">ScamShield</span>
+          <span className="text-xl font-bold tracking-tight text-white">Skeptik</span>
         </Link>
 
         {/* Desktop links */}
