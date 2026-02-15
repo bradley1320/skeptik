@@ -1,0 +1,20 @@
+{
+  "name": "scamshield",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered job scam checker SaaS",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run dev:server & npm run dev:client",
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "build": "npm run build -w client && npm run build -w server",
+    "test": "npm test -w server",
+    "db:migrate": "npm run db:migrate -w server",
+    "db:studio": "npm run db:studio -w server"
+  },
+  "license": "MIT"
+}
