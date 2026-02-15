@@ -41,7 +41,14 @@ class UsersService {
   }
 
   async deleteAccount(userId) {
-    // TODO: Cancel Stripe subscription in Phase 5
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (user?.stripeCustomerId) {
+      const { stripe } = require('../payments/payments.service');
+      const subs = await stripe.subscriptions.list({ customer: user.stripeCustomerId });
+      for (const sub of subs.data) {
+        await stripe.subscriptions.cancel(sub.id);
+      }
+    }
     await this.prisma.user.delete({ where: { id: userId } });
   }
 

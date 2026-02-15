@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { updateProfile, deleteAccount } from '../services/users'
+import { createPortalSession } from '../services/payments'
 
 export default function Settings() {
   const { user, logout, setUser } = useAuth()
@@ -12,6 +13,7 @@ export default function Settings() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [message, setMessage] = useState(null)
+  const [billingLoading, setBillingLoading] = useState(false)
 
   const handleUpdateEmail = async (e) => {
     e.preventDefault()
@@ -42,6 +44,17 @@ export default function Settings() {
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Failed to delete account.' })
       setIsDeleting(false)
+    }
+  }
+
+  const handleManageBilling = async () => {
+    setBillingLoading(true)
+    try {
+      const { url } = await createPortalSession()
+      window.location.href = url
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || 'Failed to open billing portal.' })
+      setBillingLoading(false)
     }
   }
 
@@ -124,10 +137,21 @@ export default function Settings() {
                 Member since: <span className="text-slate-200">{memberSince}</span>
               </p>
             )}
-            {user?.tier !== 'pro' && (
-              <p className="text-xs text-slate-500 mt-2">
-                Upgrade to Pro for unlimited scans.
-              </p>
+            {user?.tier === 'pro' ? (
+              <button
+                onClick={handleManageBilling}
+                disabled={billingLoading}
+                className="mt-3 bg-slate-700 hover:bg-slate-600 disabled:bg-slate-700/50 disabled:cursor-not-allowed text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+              >
+                {billingLoading ? 'Loading...' : 'Manage Subscription'}
+              </button>
+            ) : (
+              <Link
+                to="/pricing"
+                className="inline-block mt-3 text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
+              >
+                Upgrade to Pro for unlimited scans &rarr;
+              </Link>
             )}
           </div>
         </div>

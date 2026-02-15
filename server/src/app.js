@@ -5,6 +5,7 @@ const cookieParser = require('cookie-parser');
 const config = require('./config');
 const errorHandler = require('./middleware/errorHandler');
 const createAuthRouter = require('./modules/auth/auth.router');
+const webhookRouter = require('./modules/payments/payments.webhook');
 const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
@@ -23,8 +24,10 @@ app.use(
   })
 );
 
+// Stripe webhook needs raw body — must be mounted BEFORE express.json()
+app.use('/api/webhooks/stripe', webhookRouter);
+
 // Body parsing with size limit (100KB)
-// Note: Stripe webhook route will override this with express.raw()
 app.use(express.json({ limit: '100kb' }));
 
 // Cookie parser for httpOnly refresh token cookies
@@ -49,10 +52,12 @@ app.use('/api/auth', createAuthRouter(prisma));
 const scanRouter = require('./modules/scanner/scanner.router');
 const scansRouter = require('./modules/scanner/scans.router');
 const usersRouter = require('./modules/users/users.router');
+const paymentsRouter = require('./modules/payments/payments.router');
 
 app.use('/api/scan', scanRouter);
 app.use('/api/scans', scansRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/payments', paymentsRouter);
 
 // Global error handler
 app.use(errorHandler);

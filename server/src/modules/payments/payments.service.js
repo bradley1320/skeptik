@@ -1,0 +1,213 @@
+const Stripe = require('stripe');
+const config = require('../../config');
+
+const stripe = new Stripe(config.stripe.secretKey);
+
+const STATUS_MAP = {
+  active: 'ACTIVE',
+  canceled: 'CANCELED',
+  past_due: 'PAST_DUE',
+};
+
+class PaymentsService {
+  constructor(prisma) {
+    this.prisma = prisma;
+  }
+
+  async createCheckoutSession(userId) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      const err = new Error('User not found');
+      err.statusCode = 404;
+      err.errorCode = 'NOT_FOUND';
+      throw err;
+    }
+
+    let stripeCustomerId = user.stripeCustomerId;
+
+    if (!stripeCustomerId) {
+      const customer = await stripe.customers.create({ email: user.email, metadata: { userId } });
+      stripeCustomerId = customer.id;
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { stripeCustomerId },
+      });
+    }
+
+    const session = await stripe.checkout.sessions.create({
+      mode: 'subscription',
+      customer: stripeCustomerId,
+      line_items: [{ price: config.stripe.proPriceId, quantity: 1 }],
+      success_url: `${config.clientUrl}/dashboard?checkout=success`,
+      cancel_url: `${config.clientUrl}/pricing?checkout=cancelled`,
+      metadata: { userId },
+    });
+
+    return session.url;
+  }
+
+  async createPortalSession(userId) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      const err = new Error('User not found');
+      err.statusCode = 404;
+      err.errorCode = 'NOT_FOUND';
+      throw err;
+    }
+
+    if (!user.stripeCustomerId) {
+      const err = new Error('No billing account found');
+      err.statusCode = 400;
+      err.errorCode = 'BAD_REQUEST';
+      throw err;
+    }
+
+    const session = await stripe.billingPortal.sessions.create({
+      customer: user.stripeCustomerId,
+      return_url: `${config.clientUrl}/dashboard`,
+    });
+
+    return session.url;
+  }
+
+  async handleWebhook(rawBody, signature) {
+    const event = stripe.webhooks.constructEvent(
+      rawBody,
+      signature,
+      config.stripe.webhookSecret,
+    );
+
+    // Idempotency: skip already-processed events
+    const existing = await this.prisma.processedEvent.findUnique({
+      where: { eventId: event.id },
+    });
+    if (existing) return;
+
+    switch (event.type) {
+      case 'checkout.session.completed':
+        await this._handleCheckoutCompleted(event);
+        break;
+      case 'customer.subscription.updated':
+        await this._handleSubscriptionUpdated(event);
+        break;
+      case 'customer.subscription.deleted':
+        await this._handleSubscriptionDeleted(event);
+        break;
+      case 'invoice.payment_failed':
+        await this._handlePaymentFailed(event);
+        break;
+      default:
+        break;
+    }
+  }
+
+  async _handleCheckoutCompleted(event) {
+    const session = event.data.object;
+    const userId = session.metadata.userId;
+    const subscriptionId = session.subscription;
+
+    const stripeSub = await stripe.subscriptions.retrieve(subscriptionId);
+
+    await this.prisma.$transaction([
+      this.prisma.subscription.create({
+        data: {
+          userId,
+          stripeSubscriptionId: subscriptionId,
+          plan: 'pro',
+          status: 'ACTIVE',
+          currentPeriodStart: new Date(stripeSub.current_period_start * 1000),
+          currentPeriodEnd: new Date(stripeSub.current_period_end * 1000),
+        },
+      }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { tier: 'PRO' },
+      }),
+      this.prisma.processedEvent.create({
+        data: { eventId: event.id },
+      }),
+    ]);
+  }
+
+  async _handleSubscriptionUpdated(event) {
+    const stripeSub = event.data.object;
+    const status = STATUS_MAP[stripeSub.status] || 'ACTIVE';
+    const tier = status === 'ACTIVE' ? 'PRO' : 'FREE';
+
+    const subscription = await this.prisma.subscription.findUnique({
+      where: { stripeSubscriptionId: stripeSub.id },
+    });
+    if (!subscription) return;
+
+    await this.prisma.$transaction([
+      this.prisma.subscription.update({
+        where: { stripeSubscriptionId: stripeSub.id },
+        data: {
+          status,
+          currentPeriodStart: new Date(stripeSub.current_period_start * 1000),
+          currentPeriodEnd: new Date(stripeSub.current_period_end * 1000),
+        },
+      }),
+      this.prisma.user.update({
+        where: { id: subscription.userId },
+        data: { tier },
+      }),
+      this.prisma.processedEvent.create({
+        data: { eventId: event.id },
+      }),
+    ]);
+  }
+
+  async _handleSubscriptionDeleted(event) {
+    const stripeSub = event.data.object;
+
+    const subscription = await this.prisma.subscription.findUnique({
+      where: { stripeSubscriptionId: stripeSub.id },
+    });
+    if (!subscription) return;
+
+    await this.prisma.$transaction([
+      this.prisma.subscription.delete({
+        where: { stripeSubscriptionId: stripeSub.id },
+      }),
+      this.prisma.user.update({
+        where: { id: subscription.userId },
+        data: { tier: 'FREE' },
+      }),
+      this.prisma.processedEvent.create({
+        data: { eventId: event.id },
+      }),
+    ]);
+  }
+
+  async _handlePaymentFailed(event) {
+    const invoice = event.data.object;
+    const subscriptionId = invoice.subscription;
+
+    const subscription = await this.prisma.subscription.findUnique({
+      where: { stripeSubscriptionId: subscriptionId },
+    });
+    if (!subscription) return;
+
+    await this.prisma.$transaction([
+      this.prisma.subscription.update({
+        where: { stripeSubscriptionId: subscriptionId },
+        data: { status: 'PAST_DUE' },
+      }),
+      this.prisma.user.update({
+        where: { id: subscription.userId },
+        data: { tier: 'FREE' },
+      }),
+      this.prisma.processedEvent.create({
+        data: { eventId: event.id },
+      }),
+    ]);
+  }
+
+  async isProUser(userId) {
+    const sub = await this.prisma.subscription.findUnique({ where: { userId } });
+    return sub?.status === 'ACTIVE';
+  }
+}
+
+module.exports = { PaymentsService, stripe };

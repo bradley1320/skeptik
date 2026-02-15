@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import ScanForm from '../components/ScanForm'
 import ScanResult from '../components/ScanResult'
 import { useScan } from '../hooks/useScan'
@@ -38,11 +39,22 @@ function Landing() {
             <ScanForm onScan={submitScan} isLoading={isLoading} />
           )}
 
-          {error && (
+          {error === 'MONTHLY_LIMIT_REACHED' ? (
+            <div className="mt-6 bg-amber-500/10 border border-amber-500/30 rounded-lg p-6 text-center">
+              <p className="text-amber-300 font-medium mb-2">You've used all 5 free scans this month</p>
+              <p className="text-slate-400 text-sm mb-4">Upgrade to Pro for unlimited scans, URL scanning, and more.</p>
+              <Link
+                to="/pricing"
+                className="inline-block bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-6 py-2 rounded-lg transition-colors"
+              >
+                Upgrade to Pro
+              </Link>
+            </div>
+          ) : error ? (
             <div className="mt-6 bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400 text-center">
               {error}
             </div>
-          )}
+          ) : null}
 
           {scanResult && (
             <div>
@@ -134,7 +146,7 @@ function Landing() {
               <p className="text-3xl font-bold mb-6">
                 $9<span className="text-base font-normal text-slate-400">/month</span>
               </p>
-              <ul className="space-y-3 text-slate-300">
+              <ul className="space-y-3 text-slate-300 mb-6">
                 <li className="flex items-center gap-2">
                   <span className="text-emerald-400">&#10003;</span> Unlimited scans
                 </li>
@@ -148,6 +160,12 @@ function Landing() {
                   <span className="text-emerald-400">&#10003;</span> Scan history
                 </li>
               </ul>
+              <Link
+                to="/pricing"
+                className="block text-center bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
+              >
+                Upgrade to Pro
+              </Link>
             </div>
           </div>
         </div>

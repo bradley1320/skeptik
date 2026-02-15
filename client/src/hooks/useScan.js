@@ -15,7 +15,11 @@ export function useScan() {
       const data = await scanText(text)
       setResult(data)
     } catch (err) {
-      setError(err.message || 'Failed to analyze posting')
+      if (err.errorCode === 'MONTHLY_LIMIT_REACHED') {
+        setError('MONTHLY_LIMIT_REACHED')
+      } else {
+        setError(err.message || 'Failed to analyze posting')
+      }
     } finally {
       setIsLoading(false)
     }

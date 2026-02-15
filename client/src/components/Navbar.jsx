@@ -33,6 +33,12 @@ export default function Navbar() {
                 Dashboard
               </Link>
               <Link
+                to="/pricing"
+                className="text-sm font-medium text-slate-300 hover:text-white transition-colors"
+              >
+                Pricing
+              </Link>
+              <Link
                 to="/settings"
                 className="text-sm font-medium text-slate-300 hover:text-white transition-colors"
               >
@@ -48,6 +54,12 @@ export default function Navbar() {
             </>
           ) : (
             <>
+              <Link
+                to="/pricing"
+                className="text-sm font-medium text-slate-300 hover:text-white transition-colors"
+              >
+                Pricing
+              </Link>
               <Link
                 to="/login"
                 className="text-sm font-medium text-slate-300 hover:text-white transition-colors"
@@ -87,6 +99,13 @@ export default function Navbar() {
                 Dashboard
               </Link>
               <Link
+                to="/pricing"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block text-sm font-medium text-slate-300 hover:text-white transition-colors"
+              >
+                Pricing
+              </Link>
+              <Link
                 to="/settings"
                 onClick={() => setMobileMenuOpen(false)}
                 className="block text-sm font-medium text-slate-300 hover:text-white transition-colors"
@@ -103,6 +122,13 @@ export default function Navbar() {
             </>
           ) : (
             <>
+              <Link
+                to="/pricing"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block text-sm font-medium text-slate-300 hover:text-white transition-colors"
+              >
+                Pricing
+              </Link>
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
