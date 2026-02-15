@@ -1,0 +1,30 @@
+import { useState } from 'react'
+import { scanText } from '../services/scanner'
+
+export function useScan() {
+  const [result, setResult] = useState(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function submitScan({ text }) {
+    setIsLoading(true)
+    setError(null)
+    setResult(null)
+
+    try {
+      const data = await scanText(text)
+      setResult(data)
+    } catch (err) {
+      setError(err.message || 'Failed to analyze posting')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  function resetScan() {
+    setResult(null)
+    setError(null)
+  }
+
+  return { result, isLoading, error, submitScan, resetScan }
+}
