@@ -1,6 +1,6 @@
 /**
  * ScamShield Scanner Rules Engine
- * 12 red flag rules for detecting scam job postings.
+ * 17 red flag rules for detecting scam job postings.
  * Each rule takes job posting text and returns a flag object or null.
  */
 
@@ -11,12 +11,22 @@ const rules = [
     check(text) {
       const patterns = [
         /\bapply\s+now\b/i,
+        /\bapply\s+today\b/i,
+        /\bstart\s+today\b/i,
         /\blimited\s+time\b/i,
         /\bact\s+fast\b/i,
         /\basap\b/i,
         /\bimmediately\b/i,
         /\bhurry\b/i,
         /\blimited\s+spots?\b/i,
+        /\bfilling\s+(?:up\s+)?fast\b/i,
+        /\bfirst\s+come\b/i,
+        /\bwon'?t\s+last\b/i,
+        /\bdon'?t\s+miss\b/i,
+        /\bexpires?\s+(?:in\s+)?\d+\s+hours?\b/i,
+        /\btime[- ]sensitive\b/i,
+        /\bthis\s+(?:week|opportunity)\s+(?:only|won'?t\s+last)\b/i,
+        /\bbefore\s+(?:it'?s?\s+)?(?:too\s+late|gone|positions?\s+fill)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -45,6 +55,11 @@ const rules = [
         /\bearn\s+\$\s*\d{1,3},?\d{3,}\s*(?:from\s+home|weekly|per\s+week)\b/i,
         /\$\s*\d{1,3},?\d{3,}\s*(?:[-\/]\s*\$?\s*\d{1,3},?\d{3,}\s*)?(?:per\s+)?(?:week|wk)\b/i,
         /\bmake\s+\$\s*\d{1,3},?\d{3,}\s*(?:from\s+home|weekly|per\s+week|a\s+week)\b/i,
+        // Range formats: $X-$Y/day
+        /\$\s*\d{3,}\s*[-–]\s*\$?\s*\d{3,}\s*(?:per\s+)?(?:day|daily)\b/i,
+        // High hourly + no experience combo
+        /\bno\s+experience\b[\s\S]{0,200}\$\s*[3-9]\d\s*(?:[-–\/]\s*\$?\s*\d+\s*)?(?:per\s+)?(?:hour|hr)\b/i,
+        /\$\s*[3-9]\d\s*(?:[-–\/]\s*\$?\s*\d+\s*)?(?:per\s+)?(?:hour|hr)\b[\s\S]{0,200}\bno\s+experience\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -52,8 +67,8 @@ const rules = [
           return {
             rule: this.id,
             severity: this.severity,
-            description: `Unrealistic salary claim detected: "${match[0]}"`,
-            evidence: extractEvidence(text, match.index, match[0].length),
+            description: `Unrealistic salary claim detected: "${match[0].slice(0, 80)}"`,
+            evidence: extractEvidence(text, match.index, Math.min(match[0].length, 80)),
           };
         }
       }
@@ -67,10 +82,17 @@ const rules = [
     check(text) {
       const patterns = [
         /\b(?:ssn|social\s+security(?:\s+number)?)\b/i,
-        /\bbank\s+(?:account|details|information)\b/i,
+        /\bbank\s+(?:account|details|information|routing)\b/i,
         /\bcredit\s+card(?:\s+(?:number|info|information|details))?\b/i,
-        /\b(?:send|provide|submit|share|give)\b[^.]{0,40}\b(?:id|passport|driver'?s?\s+licen[cs]e)\b/i,
-        /\b(?:id|passport|driver'?s?\s+licen[cs]e)\b[^.]{0,40}\b(?:send|provide|submit|share|give|copy|upload)\b/i,
+        /\brouting\s+number\b/i,
+        /\baccount\s+number\b/i,
+        /\bdate\s+of\s+birth\b/i,
+        /\b(?:DOB|d\.o\.b\.)\b/,
+        /\bgovernment[- ]issued\s+(?:id|photo\s+id|identification)\b/i,
+        /\b(?:send|provide|submit|share|give)\b[^.]{0,120}\b(?:passport|driver'?s?\s+licen[cs]e)\b/i,
+        /\b(?:passport|driver'?s?\s+licen[cs]e)\b[^.]{0,120}\b(?:send|provide|submit|share|give|copy|upload)\b/i,
+        /\bcopy\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e|photo\s+id)\b/i,
+        /\bphoto\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -100,6 +122,8 @@ const rules = [
         /\b(?:registration|application|enrollment)\s+fee\b/i,
         /\brequire[ds]?\s+(?:a\s+)?(?:deposit|payment|fee)\s+(?:before|upfront|in\s+advance)\b/i,
         /\b(?:deposit|payment|fee)\s+(?:required|needed)\s+(?:before|upfront|to\s+start|to\s+begin)\b/i,
+        /\b(?:pay|send|submit)\b[^.]{0,40}\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
+        /\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -108,6 +132,141 @@ const rules = [
             rule: this.id,
             severity: this.severity,
             description: `Requires upfront payment: "${match[0]}"`,
+            evidence: extractEvidence(text, match.index, match[0].length),
+          };
+        }
+      }
+      return null;
+    },
+  },
+
+  // ── NEW: Wire transfer / money wiring ──────────────────────────────────────
+  {
+    id: 'wire_transfer',
+    severity: 'critical',
+    check(text) {
+      const patterns = [
+        /\bwestern\s+union\b/i,
+        /\bmoney\s*gram\b/i,
+        /\bwire\s+(?:the\s+)?(?:funds?|money|remaining|rest|transfer)\b/i,
+        /\bwire\s+(?:it|them|payment)\b/i,
+        /\bmoney\s+order\b/i,
+        /\bsend\s+(?:the\s+)?(?:remaining|rest)\s+(?:funds?|money|amount)\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Involves wire transfer or money wiring: "${match[0]}"`,
+            evidence: extractEvidence(text, match.index, match[0].length),
+          };
+        }
+      }
+      return null;
+    },
+  },
+
+  // ── NEW: Messaging app redirect ────────────────────────────────────────────
+  {
+    id: 'messaging_app_redirect',
+    severity: 'high',
+    check(text) {
+      const patterns = [
+        /\b(?:contact|add|message|reach|text|chat\s+with|join)\b[^.]{0,60}\b(?:telegram|whatsapp|whats\s*app)\b/i,
+        /\b(?:telegram|whatsapp|whats\s*app)\b[^.]{0,60}\b(?:contact|add|message|reach|text)\b/i,
+        /\b(?:telegram|whatsapp|whats\s*app)\s*(?:@|:)\s*\S+/i,
+        /(?:@\w+)\s*(?:on\s+)?(?:telegram|whatsapp|whats\s*app)\b/i,
+        /\bon\s+(?:telegram|whatsapp|whats\s*app)\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Redirects communication to messaging app: "${match[0]}"`,
+            evidence: extractEvidence(text, match.index, match[0].length),
+          };
+        }
+      }
+      return null;
+    },
+  },
+
+  // ── NEW: Cryptocurrency payment ────────────────────────────────────────────
+  {
+    id: 'crypto_payment',
+    severity: 'high',
+    check(text) {
+      const patterns = [
+        /\b(?:pay(?:ment|ments)?|paid|salary|compensation|earn(?:ings?)?)\b[^.]{0,60}\b(?:crypto(?:currency)?|bitcoin|btc|ethereum|eth|usdt|tether)\b/i,
+        /\b(?:crypto(?:currency)?|bitcoin|btc|ethereum|eth|usdt|tether)\b[^.]{0,60}\b(?:pay(?:ment|ments)?|paid|transfer|deposit|send)\b/i,
+        /\bvia\s+(?:crypto(?:currency)?|bitcoin|btc|ethereum)\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Payment involves cryptocurrency: "${match[0]}"`,
+            evidence: extractEvidence(text, match.index, match[0].length),
+          };
+        }
+      }
+      return null;
+    },
+  },
+
+  // ── NEW: Check deposit scam ────────────────────────────────────────────────
+  {
+    id: 'check_deposit_scam',
+    severity: 'critical',
+    check(text) {
+      const patterns = [
+        /\bdeposit\s+(?:the\s+)?(?:check|cheque)\b/i,
+        /\bcash\s+(?:the\s+)?(?:check|cheque)\b/i,
+        /\b(?:check|cheque)\b[^.]{0,60}\b(?:deposit|cash|bank)\b/i,
+        /\bcheck\s+(?:in\s+)?advance\b/i,
+        /\breceive\s+(?:a\s+|your\s+)?(?:first\s+)?check\b/i,
+        /\bkeep\s+\$\s*\d+\s*(?:as\s+)?(?:your|payment|pay|salary|commission)\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Check deposit scam pattern detected: "${match[0]}"`,
+            evidence: extractEvidence(text, match.index, match[0].length),
+          };
+        }
+      }
+      return null;
+    },
+  },
+
+  // ── NEW: Defensive language ────────────────────────────────────────────────
+  {
+    id: 'defensive_language',
+    severity: 'medium',
+    check(text) {
+      const patterns = [
+        /\bthis\s+is\s+(?:not|n['']t)\s+a?\s*scam\b/i,
+        /\bnot\s+a\s+scam\b/i,
+        /\b(?:100|one\s+hundred)\s*%?\s*(?:legit(?:imate)?|real|genuine)\b/i,
+        /\btrust\s+(?:me|us)\b/i,
+        /\bI\s+(?:promise|assure|guarantee)\s+(?:you\s+)?(?:this\s+is|it'?s?)\s+(?:real|legit|legitimate)\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Uses defensive language (a classic scam tell): "${match[0]}"`,
             evidence: extractEvidence(text, match.index, match[0].length),
           };
         }
@@ -174,6 +333,7 @@ const rules = [
         /\bstart\s+right\s+away\b/i,
         /\bno\s+interview\s+(?:required|needed|necessary)\b/i,
         /\binstant(?:ly)?\s+hired?\b/i,
+        /\byou\s+(?:have\s+been|'ve\s+been|are)\s+(?:selected|chosen|hired)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -194,7 +354,6 @@ const rules = [
     id: 'too_good_to_be_true',
     severity: 'high',
     check(text) {
-      const lower = text.toLowerCase();
       const hasWorkFromHome =
         /\b(?:work\s+from\s+home|remote\s+work|work\s+remotely|home[- ]based)\b/i.test(text);
       const hasHighPay =
@@ -206,6 +365,7 @@ const rules = [
           text
         );
 
+      // All 3 present = strongest signal
       if (hasWorkFromHome && hasHighPay && hasNoExperience) {
         return {
           rule: this.id,
@@ -215,6 +375,29 @@ const rules = [
           evidence: 'Multiple indicators: work from home + high pay + no experience required',
         };
       }
+
+      // 2 of 3: WFH + no experience (scam recruiters lure with easy remote work)
+      if (hasWorkFromHome && hasNoExperience) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description:
+            'Combines work-from-home with no experience needed — a common scam lure',
+          evidence: 'Indicators: work from home + no experience required',
+        };
+      }
+
+      // 2 of 3: high pay + no experience
+      if (hasHighPay && hasNoExperience) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description:
+            'Combines high pay with no experience needed — unrealistic for legitimate employers',
+          evidence: 'Indicators: high pay + no experience required',
+        };
+      }
+
       return null;
     },
   },
@@ -331,7 +514,6 @@ const rules = [
       if (genericProviders.includes(emailDomain)) return null;
 
       // Extract company names mentioned in the text
-      // Look for patterns like "Company: X", "at X", "X Inc", "X LLC", etc.
       const companyPatterns = [
         /(?:company|employer|organization|firm)\s*:\s*([A-Z][\w\s&]+?)(?:\s*[,.\n])/i,
         /(?:at|for|with|join)\s+([A-Z][\w\s&]{2,30}?)\s+(?:inc|llc|ltd|corp|co\b|group|global|international)/i,
@@ -344,7 +526,6 @@ const rules = [
           const companyName = companyMatch[1].trim().toLowerCase().replace(/\s+/g, '');
           const emailDomainBase = emailDomain.split('.')[0].toLowerCase();
 
-          // If the company name and email domain are clearly different
           if (
             companyName.length > 2 &&
             emailDomainBase.length > 2 &&

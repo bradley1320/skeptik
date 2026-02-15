@@ -129,6 +129,11 @@ class ScannerService {
       score -= deduction;
     }
 
+    // Compound penalty: multiple flags together are worse than the sum of parts
+    if (flags.length >= 3) {
+      score -= 15;
+    }
+
     // Floor at 0
     score = Math.max(0, score);
 

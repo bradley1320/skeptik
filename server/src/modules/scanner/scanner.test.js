@@ -196,6 +196,165 @@ const LEGIT_PART_TIME = `
   To apply, email library-jobs@greenfieldlibrary.org with your resume.
 `;
 
+// Real-world scam examples (based on FTC, BBB, and victim reports)
+const REAL_SCAM_CHECK_WIRE = `
+  Hello, I recently received your resume for a Studio Assistant position.
+  I am currently out of town on a business trip. Weekly Pay: $610 for 9 hours
+  per week. Your duties will include running basic errands and mailing packages.
+  No experience necessary. Please deposit the check at your bank, keep $610 as
+  your first week's pay, and wire the remaining funds to my travel agent via
+  Western Union. Contact: hiring.desk.office@gmail.com
+`;
+
+const REAL_SCAM_DATA_ENTRY = `
+  HIRING IMMEDIATELY -- Remote Data Entry Clerk -- $45-$65/hour.
+  NO experience or degree required. We provide FULL training!
+  Set your own schedule. To apply, send your full name, date of birth,
+  home address, phone number, and a copy of your government-issued ID to:
+  eliteglobalstaffing.hr@gmail.com. Spots are filling up FAST -- apply TODAY!
+`;
+
+const REAL_SCAM_FAKE_OFFER = `
+  Congratulations! You have been selected for a Remote Customer Service
+  Representative position at Logitech Inc. Salary: $4,200/month for 20
+  hours per week. To proceed with onboarding, please provide your Social
+  Security Number, bank routing number, and submit a $95 processing fee
+  via Zelle or gift cards. This offer expires in 24 hours. Contact our
+  HR Manager on Telegram @LogitechHR_James.
+`;
+
+const REAL_SCAM_WHATSAPP_TASK = `
+  Hi! I'm Sarah from Deloitte Recruiting. I found your resume on LinkedIn.
+  We need part-time remote workers for product evaluation. Pay: $300-$800
+  per day for 30 minutes of work. Just rate products and like social media
+  pages. Payment daily via cryptocurrency. Add me on Telegram
+  @SarahDeloitteHR to get started TODAY.
+`;
+
+const REAL_SCAM_RESHIPPING = `
+  Work from home and earn $2,000-$5,000 per week! Receive packages at your
+  home, inspect contents, and reship to international customers. $25 per
+  package, most people do 10-20 per day! To get started we need your full
+  name, home address, photo of your driver's license, and bank account
+  details. Email globalfulfillment.jobs@outlook.com. This is NOT a scam.
+  Limited spots available!
+`;
+
+// Additional legit postings for comprehensive testing
+const LEGIT_HEALTHCARE = `
+  Registered Nurse (RN) - Medical/Surgical Unit
+  Mercy General Hospital
+  Denver, CO
+
+  Mercy General Hospital is seeking a full-time Registered Nurse for our
+  Medical/Surgical unit. Join our award-winning team of healthcare professionals.
+
+  Requirements:
+  - Active RN license in the state of Colorado
+  - BSN degree required, MSN preferred
+  - Minimum 2 years of acute care nursing experience
+  - BLS and ACLS certifications
+  - Strong assessment and critical thinking skills
+
+  Salary: $72,000 - $92,000/year (based on experience)
+  Shift: 12-hour shifts, rotating days/nights
+  Benefits: Full medical/dental/vision, tuition reimbursement, pension plan
+
+  Apply through our career portal: mercygeneral.org/careers
+  Contact: nursing-recruitment@mercygeneral.org
+`;
+
+const LEGIT_RETAIL = `
+  Store Manager - Downtown Location
+  Trader Joe's
+  Seattle, WA
+
+  We're looking for an experienced retail leader to manage our downtown Seattle store.
+
+  Qualifications:
+  - 3+ years retail management experience
+  - Proven track record of team leadership and development
+  - Strong understanding of inventory management
+  - Excellent customer service skills
+  - Ability to work flexible hours including weekends
+
+  Compensation: $65,000 - $80,000/year + performance bonuses
+  Benefits: Medical, dental, vision, 401(k), employee discount, paid time off
+
+  To apply, visit traderjoes.com/careers and search for position #TJ-4521
+`;
+
+const LEGIT_GOVERNMENT = `
+  Program Analyst (GS-12)
+  U.S. Department of Health and Human Services
+  Washington, DC
+
+  The Office of the Assistant Secretary for Planning and Evaluation (ASPE)
+  is seeking a Program Analyst to support health policy research.
+
+  Qualifications:
+  - Master's degree in Public Policy, Public Health, or related field
+  - 3+ years of experience in policy analysis or program evaluation
+  - Strong quantitative and qualitative research skills
+  - Experience with federal health programs preferred
+  - U.S. citizenship required
+  - Must be able to obtain a security clearance
+
+  Salary: $99,200 - $128,956/year (GS-12, DC locality pay)
+  Benefits: Federal employee benefits package, FERS retirement, TSP
+
+  Apply on USAJOBS.gov, announcement number HHS-ASPE-2026-0142
+`;
+
+const LEGIT_STARTUP = `
+  Full Stack Developer
+  NovaTech AI (Series A startup)
+  Austin, TX (Hybrid)
+
+  NovaTech AI is building the next generation of AI-powered developer tools.
+  We raised $12M in our Series A led by Sequoia Capital.
+
+  Requirements:
+  - 4+ years of full stack development experience
+  - Proficiency in TypeScript, React, and Node.js
+  - Experience with cloud services (AWS or GCP)
+  - Familiarity with machine learning concepts is a plus
+  - Strong problem-solving abilities
+
+  Compensation: $140,000 - $170,000/year + 0.1-0.3% equity
+  Benefits: Health/dental/vision, unlimited PTO, $2,000 learning budget
+
+  Interview Process:
+  1. Intro call with hiring manager (30 min)
+  2. Technical assessment (take-home, 3 hours)
+  3. Virtual onsite (4 hours, system design + coding)
+  4. Founder chat (30 min)
+
+  Apply: careers@novatechai.com
+`;
+
+const LEGIT_CONTRACT = `
+  Freelance Graphic Designer (Contract)
+  Spark Creative Agency
+  Remote (US-based)
+
+  Spark Creative is looking for a freelance graphic designer for a 6-month
+  contract to support our enterprise clients' rebranding projects.
+
+  Requirements:
+  - 5+ years of professional graphic design experience
+  - Expert proficiency in Adobe Creative Suite (Photoshop, Illustrator, InDesign)
+  - Strong portfolio demonstrating brand identity work
+  - Experience with design systems and style guides
+  - Ability to manage multiple projects simultaneously
+
+  Rate: $55-$75/hour (1099 contractor)
+  Duration: 6 months, possible extension
+  Hours: 20-30 hours/week, flexible schedule
+
+  To apply, email your portfolio and resume to talent@sparkcreative.com
+`;
+
 // ── Helper ──────────────────────────────────────────────────────────────────
 const scanner = new ScannerService();
 
@@ -262,6 +421,54 @@ describe('Scanner Rules', () => {
     expect(tgtbtFlag.severity).toBe('high');
   });
 
+  test('detects wire transfer with critical severity', () => {
+    const result = scanner.analyzeText(REAL_SCAM_CHECK_WIRE);
+    const wireFlag = result.flags.find((f) => f.rule === 'wire_transfer');
+    expect(wireFlag).toBeDefined();
+    expect(wireFlag.severity).toBe('critical');
+  });
+
+  test('detects messaging app redirect', () => {
+    const result = scanner.analyzeText(REAL_SCAM_WHATSAPP_TASK);
+    const msgFlag = result.flags.find((f) => f.rule === 'messaging_app_redirect');
+    expect(msgFlag).toBeDefined();
+    expect(msgFlag.severity).toBe('high');
+  });
+
+  test('detects cryptocurrency payment', () => {
+    const result = scanner.analyzeText(REAL_SCAM_WHATSAPP_TASK);
+    const cryptoFlag = result.flags.find((f) => f.rule === 'crypto_payment');
+    expect(cryptoFlag).toBeDefined();
+    expect(cryptoFlag.severity).toBe('high');
+  });
+
+  test('detects check deposit scam pattern', () => {
+    const result = scanner.analyzeText(REAL_SCAM_CHECK_WIRE);
+    const checkFlag = result.flags.find((f) => f.rule === 'check_deposit_scam');
+    expect(checkFlag).toBeDefined();
+    expect(checkFlag.severity).toBe('critical');
+  });
+
+  test('detects defensive language', () => {
+    const result = scanner.analyzeText(REAL_SCAM_RESHIPPING);
+    const defenseFlag = result.flags.find((f) => f.rule === 'defensive_language');
+    expect(defenseFlag).toBeDefined();
+    expect(defenseFlag.severity).toBe('medium');
+  });
+
+  test('detects date of birth as personal info', () => {
+    const result = scanner.analyzeText(REAL_SCAM_DATA_ENTRY);
+    const piiFlag = result.flags.find((f) => f.rule === 'personal_info_request');
+    expect(piiFlag).toBeDefined();
+    expect(piiFlag.severity).toBe('critical');
+  });
+
+  test('detects "you have been selected" as no_interview flag', () => {
+    const result = scanner.analyzeText(REAL_SCAM_FAKE_OFFER);
+    const noInterviewFlag = result.flags.find((f) => f.rule === 'no_interview');
+    expect(noInterviewFlag).toBeDefined();
+  });
+
   test('detects poor formatting (excessive caps)', () => {
     const capsText =
       'AMAZING OPPORTUNITY! EARN BIG MONEY! WORK FROM HOME! NO EXPERIENCE! APPLY NOW! GREAT PAY! FAST START! JOIN US TODAY!';
@@ -269,6 +476,84 @@ describe('Scanner Rules', () => {
     const formattingFlag = result.flags.find((f) => f.rule === 'poor_formatting');
     expect(formattingFlag).toBeDefined();
     expect(formattingFlag.severity).toBe('low');
+  });
+});
+
+describe('Detection Rate — Scam Accuracy', () => {
+  const allScams = [
+    { name: 'SCAM_URGENCY', text: SCAM_URGENCY },
+    { name: 'SCAM_PERSONAL_INFO', text: SCAM_PERSONAL_INFO },
+    { name: 'SCAM_UPFRONT_PAYMENT', text: SCAM_UPFRONT_PAYMENT },
+    { name: 'SCAM_UNREALISTIC_SALARY', text: SCAM_UNREALISTIC_SALARY },
+    { name: 'SCAM_VAGUE_GENERIC', text: SCAM_VAGUE_GENERIC },
+    { name: 'REAL_SCAM_CHECK_WIRE', text: REAL_SCAM_CHECK_WIRE },
+    { name: 'REAL_SCAM_DATA_ENTRY', text: REAL_SCAM_DATA_ENTRY },
+    { name: 'REAL_SCAM_FAKE_OFFER', text: REAL_SCAM_FAKE_OFFER },
+    { name: 'REAL_SCAM_WHATSAPP_TASK', text: REAL_SCAM_WHATSAPP_TASK },
+    { name: 'REAL_SCAM_RESHIPPING', text: REAL_SCAM_RESHIPPING },
+  ];
+
+  const allLegit = [
+    { name: 'LEGIT_SOFTWARE_ENGINEER', text: LEGIT_SOFTWARE_ENGINEER },
+    { name: 'LEGIT_MARKETING_MANAGER', text: LEGIT_MARKETING_MANAGER },
+    { name: 'LEGIT_ENTRY_LEVEL', text: LEGIT_ENTRY_LEVEL },
+    { name: 'LEGIT_REMOTE', text: LEGIT_REMOTE },
+    { name: 'LEGIT_PART_TIME', text: LEGIT_PART_TIME },
+    { name: 'LEGIT_HEALTHCARE', text: LEGIT_HEALTHCARE },
+    { name: 'LEGIT_RETAIL', text: LEGIT_RETAIL },
+    { name: 'LEGIT_GOVERNMENT', text: LEGIT_GOVERNMENT },
+    { name: 'LEGIT_STARTUP', text: LEGIT_STARTUP },
+    { name: 'LEGIT_CONTRACT', text: LEGIT_CONTRACT },
+  ];
+
+  test('90%+ scam detection rate (score < 50 for scam postings)', () => {
+    let detected = 0;
+    const failures = [];
+
+    for (const { name, text } of allScams) {
+      const result = scanner.analyzeText(text);
+      if (result.trustScore < 50) {
+        detected++;
+      } else {
+        failures.push(`${name}: score=${result.trustScore}, verdict=${result.verdict}, flags=${result.flags.map(f => f.rule).join(', ')}`);
+      }
+    }
+
+    const rate = detected / allScams.length;
+    if (failures.length > 0) {
+      console.log('Scam detection failures:', failures);
+    }
+    expect(rate).toBeGreaterThanOrEqual(0.9);
+  });
+
+  test('0% false positive rate (legit postings score >= 70)', () => {
+    const failures = [];
+
+    for (const { name, text } of allLegit) {
+      const result = scanner.analyzeText(text);
+      if (result.trustScore < 70) {
+        failures.push(`${name}: score=${result.trustScore}, verdict=${result.verdict}, flags=${result.flags.map(f => f.rule).join(', ')}`);
+      }
+      expect(result.trustScore).toBeGreaterThanOrEqual(70);
+    }
+
+    if (failures.length > 0) {
+      console.log('False positive failures:', failures);
+    }
+  });
+
+  test('all scam postings individually score below 50', () => {
+    for (const { name, text } of allScams) {
+      const result = scanner.analyzeText(text);
+      expect(result.trustScore).toBeLessThan(50);
+    }
+  });
+
+  test('all legit postings individually score safe (>= 80)', () => {
+    for (const { name, text } of allLegit) {
+      const result = scanner.analyzeText(text);
+      expect(result.trustScore).toBeGreaterThanOrEqual(80);
+    }
   });
 });
 
