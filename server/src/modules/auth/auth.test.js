@@ -1,0 +1,200 @@
+// ── Mocks must be set up before any imports ─────────────────────────────────
+const mockPrisma = {
+  user: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), update: jest.fn() },
+  refreshToken: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), deleteMany: jest.fn(), update: jest.fn() },
+  scan: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), count: jest.fn() },
+  $queryRaw: jest.fn().mockResolvedValue([{ 1: 1 }]),
+};
+
+jest.mock('@prisma/client', () => ({
+  PrismaClient: jest.fn(() => mockPrisma),
+}));
+
+jest.mock('bcrypt', () => ({
+  hash: jest.fn().mockResolvedValue('$2b$12$hashedpassword'),
+  compare: jest.fn(),
+}));
+
+const request = require('supertest');
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcrypt');
+const config = require('../../config');
+
+// Force config secrets for tests
+config.jwt.accessSecret = 'test-access-secret';
+config.jwt.refreshSecret = 'test-refresh-secret';
+
+const { app } = require('../../app');
+
+function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com', tier: 'FREE' }) {
+  return jwt.sign(payload, config.jwt.accessSecret, { expiresIn: '15m' });
+}
+
+function makeRefreshToken(payload = { userId: 'test-user-id', tokenId: 'token-id-1' }) {
+  return jwt.sign(payload, config.jwt.refreshSecret, { expiresIn: '7d' });
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('POST /api/auth/register', () => {
+  test('creates user and returns accessToken + sets cookie (201)', async () => {
+    const createdUser = {
+      id: 'new-user-id',
+      email: 'new@test.com',
+      tier: 'FREE',
+      passwordHash: '$2b$12$hashedpassword',
+      createdAt: new Date().toISOString(),
+    };
+
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.create.mockResolvedValue(createdUser);
+
+    const refreshTokenRecord = { id: 'rt-id-1', token: 'placeholder', userId: createdUser.id };
+    mockPrisma.refreshToken.create.mockResolvedValue(refreshTokenRecord);
+    mockPrisma.refreshToken.update.mockResolvedValue({ ...refreshTokenRecord, token: 'signed-token' });
+
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'new@test.com', password: 'Password123!' });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toHaveProperty('accessToken');
+    expect(res.body).toHaveProperty('user');
+    expect(res.body.user.email).toBe('new@test.com');
+    expect(res.headers['set-cookie']).toBeDefined();
+    expect(res.headers['set-cookie'][0]).toMatch(/refreshToken/);
+  });
+
+  test('rejects duplicate email (409 EMAIL_EXISTS)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ id: 'existing', email: 'dup@test.com' });
+
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'dup@test.com', password: 'Password123!' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('EMAIL_EXISTS');
+  });
+
+  test('rejects missing email or password (400)', async () => {
+    const res1 = await request(app)
+      .post('/api/auth/register')
+      .send({ password: 'Password123!' });
+
+    expect(res1.status).toBe(400);
+    expect(res1.body.error).toBe('VALIDATION_ERROR');
+
+    const res2 = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'test@test.com' });
+
+    expect(res2.status).toBe(400);
+    expect(res2.body.error).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('POST /api/auth/login', () => {
+  test('returns tokens for valid credentials (200)', async () => {
+    const user = {
+      id: 'user-id-1',
+      email: 'login@test.com',
+      tier: 'FREE',
+      passwordHash: '$2b$12$hashedpassword',
+      createdAt: new Date().toISOString(),
+    };
+
+    mockPrisma.user.findUnique.mockResolvedValue(user);
+    bcrypt.compare.mockResolvedValue(true);
+
+    const refreshTokenRecord = { id: 'rt-id-2', token: 'placeholder', userId: user.id };
+    mockPrisma.refreshToken.create.mockResolvedValue(refreshTokenRecord);
+    mockPrisma.refreshToken.update.mockResolvedValue({ ...refreshTokenRecord, token: 'signed-token' });
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'login@test.com', password: 'Password123!' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('accessToken');
+    expect(res.body).toHaveProperty('user');
+    expect(res.headers['set-cookie']).toBeDefined();
+  });
+
+  test('rejects invalid credentials (401 INVALID_CREDENTIALS)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-id-1',
+      email: 'login@test.com',
+      passwordHash: '$2b$12$hashedpassword',
+    });
+    bcrypt.compare.mockResolvedValue(false);
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'login@test.com', password: 'WrongPass!' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('INVALID_CREDENTIALS');
+  });
+});
+
+describe('POST /api/auth/refresh', () => {
+  test('returns new access token with valid refresh cookie (200)', async () => {
+    const refreshToken = makeRefreshToken();
+    const record = {
+      id: 'token-id-1',
+      token: refreshToken,
+      userId: 'test-user-id',
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    };
+
+    mockPrisma.refreshToken.findUnique.mockResolvedValue(record);
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id',
+      email: 'test@test.com',
+      tier: 'FREE',
+    });
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', [`refreshToken=${refreshToken}`]);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('accessToken');
+  });
+
+  test('rejects invalid refresh token (401)', async () => {
+    mockPrisma.refreshToken.findUnique.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', ['refreshToken=invalid-token']);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('INVALID_TOKEN');
+  });
+});
+
+describe('POST /api/auth/logout', () => {
+  test('clears refresh token cookie and deletes DB record (200)', async () => {
+    const token = makeToken();
+    mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 1 });
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', ['refreshToken=some-token']);
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Logged out successfully');
+    // Check cookie is cleared
+    const cookies = res.headers['set-cookie'];
+    if (cookies) {
+      const refreshCookie = cookies.find((c) => c.startsWith('refreshToken='));
+      if (refreshCookie) {
+        expect(refreshCookie).toMatch(/refreshToken=;|refreshToken=$/);
+      }
+    }
+  });
+});

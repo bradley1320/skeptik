@@ -1,0 +1,80 @@
+const config = require('../../config');
+const { success, error } = require('../../utils/responses');
+
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: config.env === 'production',
+  sameSite: 'strict',
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  path: '/',
+};
+
+function makeController(authService) {
+  async function register(req, res, next) {
+    try {
+      const { email, password } = req.body;
+
+      if (!email || !password) {
+        return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
+      }
+
+      const result = await authService.register(email, password);
+
+      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      return success(res, { user: result.user, accessToken: result.accessToken }, 201);
+    } catch (err) {
+      if (err.code === 'EMAIL_EXISTS') {
+        return error(res, err.code, err.message, err.statusCode);
+      }
+      next(err);
+    }
+  }
+
+  async function login(req, res, next) {
+    try {
+      const { email, password } = req.body;
+
+      if (!email || !password) {
+        return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
+      }
+
+      const result = await authService.login(email, password);
+
+      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      return success(res, { user: result.user, accessToken: result.accessToken });
+    } catch (err) {
+      if (err.code === 'INVALID_CREDENTIALS') {
+        return error(res, err.code, err.message, err.statusCode);
+      }
+      next(err);
+    }
+  }
+
+  async function refresh(req, res, next) {
+    try {
+      const refreshToken = req.cookies?.refreshToken;
+      const result = await authService.refresh(refreshToken);
+      return success(res, result);
+    } catch (err) {
+      if (err.code === 'INVALID_TOKEN') {
+        return error(res, err.code, err.message, err.statusCode);
+      }
+      next(err);
+    }
+  }
+
+  async function logout(req, res, next) {
+    try {
+      const refreshToken = req.cookies?.refreshToken;
+      await authService.logout(refreshToken);
+      res.clearCookie('refreshToken', { path: '/' });
+      return success(res, { message: 'Logged out successfully' });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  return { register, login, refresh, logout };
+}
+
+module.exports = makeController;

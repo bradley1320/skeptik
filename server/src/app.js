@@ -1,8 +1,10 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
 const config = require('./config');
 const errorHandler = require('./middleware/errorHandler');
+const createAuthRouter = require('./modules/auth/auth.router');
 const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
@@ -25,6 +27,12 @@ app.use(
 // Note: Stripe webhook route will override this with express.raw()
 app.use(express.json({ limit: '100kb' }));
 
+// Cookie parser for httpOnly refresh token cookies
+app.use(cookieParser());
+
+// Make prisma accessible via req.app.get('prisma')
+app.set('prisma', prisma);
+
 // Health check — verifies DB connection
 app.get('/api/health', async (req, res) => {
   try {
@@ -34,6 +42,17 @@ app.get('/api/health', async (req, res) => {
     res.status(503).json({ status: 'error', db: 'disconnected' });
   }
 });
+
+// --- Route mounts ---
+app.use('/api/auth', createAuthRouter(prisma));
+
+const scanRouter = require('./modules/scanner/scanner.router');
+const scansRouter = require('./modules/scanner/scans.router');
+const usersRouter = require('./modules/users/users.router');
+
+app.use('/api/scan', scanRouter);
+app.use('/api/scans', scansRouter);
+app.use('/api/users', usersRouter);
 
 // Global error handler
 app.use(errorHandler);

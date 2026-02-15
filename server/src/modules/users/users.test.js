@@ -1,0 +1,119 @@
+// ── Mocks must be set up before any imports ─────────────────────────────────
+const mockPrisma = {
+  user: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), update: jest.fn() },
+  refreshToken: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), deleteMany: jest.fn() },
+  scan: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), count: jest.fn() },
+  $queryRaw: jest.fn().mockResolvedValue([{ 1: 1 }]),
+};
+
+jest.mock('@prisma/client', () => ({
+  PrismaClient: jest.fn(() => mockPrisma),
+}));
+
+jest.mock('bcrypt', () => ({
+  hash: jest.fn().mockResolvedValue('$2b$12$hashedpassword'),
+  compare: jest.fn(),
+}));
+
+const request = require('supertest');
+const jwt = require('jsonwebtoken');
+const config = require('../../config');
+
+config.jwt.accessSecret = 'test-access-secret';
+config.jwt.refreshSecret = 'test-refresh-secret';
+
+const { app } = require('../../app');
+
+function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com', tier: 'FREE' }) {
+  return jwt.sign(payload, config.jwt.accessSecret, { expiresIn: '15m' });
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('GET /api/users/me', () => {
+  test('returns user profile (200)', async () => {
+    const token = makeToken();
+    const user = {
+      id: 'test-user-id',
+      email: 'test@test.com',
+      tier: 'FREE',
+      stripeCustomerId: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    mockPrisma.user.findUnique.mockResolvedValue(user);
+
+    const res = await request(app)
+      .get('/api/users/me')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe('test-user-id');
+    expect(res.body.email).toBe('test@test.com');
+    expect(res.body.tier).toBe('FREE');
+  });
+
+  test('returns 401 without auth', async () => {
+    const res = await request(app).get('/api/users/me');
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('UNAUTHORIZED');
+  });
+});
+
+describe('PATCH /api/users/me', () => {
+  test('updates email (200)', async () => {
+    const token = makeToken();
+    const updatedUser = {
+      id: 'test-user-id',
+      email: 'updated@test.com',
+      tier: 'FREE',
+      stripeCustomerId: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    mockPrisma.user.update.mockResolvedValue(updatedUser);
+
+    const res = await request(app)
+      .patch('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ email: 'updated@test.com' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.email).toBe('updated@test.com');
+  });
+
+  test('returns 401 without auth', async () => {
+    const res = await request(app)
+      .patch('/api/users/me')
+      .send({ email: 'updated@test.com' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('UNAUTHORIZED');
+  });
+});
+
+describe('DELETE /api/users/me', () => {
+  test('deletes account (200)', async () => {
+    const token = makeToken();
+    mockPrisma.user.delete.mockResolvedValue({});
+
+    const res = await request(app)
+      .delete('/api/users/me')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Account deleted successfully');
+  });
+
+  test('returns 401 without auth', async () => {
+    const res = await request(app).delete('/api/users/me');
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('UNAUTHORIZED');
+  });
+});

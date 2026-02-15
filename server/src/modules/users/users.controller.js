@@ -1,0 +1,68 @@
+const { success, error } = require('../../utils/responses');
+const { UsersService } = require('./users.service');
+
+let usersService;
+
+function getService(prisma) {
+  if (!usersService) {
+    usersService = new UsersService(prisma);
+  }
+  return usersService;
+}
+
+async function getProfile(req, res, next) {
+  try {
+    const service = getService(req.app.get('prisma'));
+    const user = await service.getProfile(req.user.userId);
+
+    if (!user) {
+      return error(res, 'NOT_FOUND', 'User not found', 404);
+    }
+
+    return success(res, user);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function updateProfile(req, res, next) {
+  try {
+    const { email } = req.body;
+
+    if (email === undefined) {
+      return error(res, 'VALIDATION_ERROR', 'No valid fields to update');
+    }
+
+    if (typeof email !== 'string' || !email.trim()) {
+      return error(res, 'VALIDATION_ERROR', 'Email must be a non-empty string');
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      return error(res, 'VALIDATION_ERROR', 'Invalid email format');
+    }
+
+    const service = getService(req.app.get('prisma'));
+    const user = await service.updateProfile(req.user.userId, { email });
+
+    return success(res, user);
+  } catch (err) {
+    if (err.code === 'P2002') {
+      return error(res, 'CONFLICT', 'Email already in use', 409);
+    }
+    next(err);
+  }
+}
+
+async function deleteAccount(req, res, next) {
+  try {
+    const service = getService(req.app.get('prisma'));
+    await service.deleteAccount(req.user.userId);
+
+    return success(res, { message: 'Account deleted successfully' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { getProfile, updateProfile, deleteAccount };
