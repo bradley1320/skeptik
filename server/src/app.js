@@ -36,13 +36,13 @@ app.use(cookieParser());
 // Make prisma accessible via req.app.get('prisma')
 app.set('prisma', prisma);
 
-// Health check — verifies DB connection
+// Health check
 app.get('/api/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok', db: 'connected' });
-  } catch (err) {
-    res.status(503).json({ status: 'error', db: 'disconnected' });
+    res.json({ status: 'ok' });
+  } catch {
+    res.status(503).json({ status: 'error' });
   }
 });
 

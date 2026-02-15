@@ -109,21 +109,63 @@ async function scrapeUrl(url) {
     return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
   }
 
-  // 5. Make the HTTP request
+  // 5. Make the HTTP request — follow redirects manually to validate each hop
   let response;
+  let currentUrl = url;
+  const maxRedirects = 5;
+
   try {
-    response = await axios.get(url, {
-      timeout: 10000,
-      maxContentLength: 2 * 1024 * 1024,
-      maxBodyLength: 2 * 1024 * 1024,
-      maxRedirects: 5,
-      headers: {
-        'User-Agent': 'ScamShield/1.0 (Job Posting Analyzer)',
-        'Accept': 'text/html',
-      },
-      responseType: 'text',
-      validateStatus: (status) => status < 400,
-    });
+    for (let i = 0; i <= maxRedirects; i++) {
+      response = await axios.get(currentUrl, {
+        timeout: 10000,
+        maxContentLength: 2 * 1024 * 1024,
+        maxBodyLength: 2 * 1024 * 1024,
+        maxRedirects: 0,
+        headers: {
+          'User-Agent': 'ScamShield/1.0 (Job Posting Analyzer)',
+          'Accept': 'text/html',
+        },
+        responseType: 'text',
+        validateStatus: (status) => status < 400 || (status >= 300 && status < 400),
+      });
+
+      // If not a redirect, we're done
+      if (response.status < 300 || response.status >= 400) break;
+
+      // Handle redirect — validate the new URL before following
+      const redirectUrl = response.headers.location;
+      if (!redirectUrl) break;
+
+      let redirectParsed;
+      try {
+        redirectParsed = new URL(redirectUrl, currentUrl);
+      } catch {
+        return { success: false, error: 'BLOCKED', message: 'Invalid redirect URL' };
+      }
+
+      if (redirectParsed.protocol !== 'http:' && redirectParsed.protocol !== 'https:') {
+        return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
+      }
+
+      const redirectHostname = redirectParsed.hostname.toLowerCase();
+      if (redirectHostname === 'localhost' || redirectHostname === '0.0.0.0') {
+        return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
+      }
+
+      // Resolve redirect hostname and check IP
+      let redirectResolved;
+      try {
+        redirectResolved = await dns.promises.lookup(redirectHostname);
+      } catch {
+        return { success: false, error: 'TIMEOUT', message: 'Could not reach this URL' };
+      }
+
+      if (isBlockedIP(redirectResolved.address)) {
+        return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
+      }
+
+      currentUrl = redirectParsed.href;
+    }
   } catch (err) {
     if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT' || err.message?.includes('timeout')) {
       return { success: false, error: 'TIMEOUT', message: 'Could not reach this URL' };

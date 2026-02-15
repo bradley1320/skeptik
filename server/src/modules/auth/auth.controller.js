@@ -18,6 +18,11 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
       }
 
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email.trim())) {
+        return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
+      }
+
       if (password.length < 8) {
         return error(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters', 400);
       }
@@ -48,6 +53,11 @@ function makeController(authService) {
 
       if (!email || !password) {
         return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email.trim())) {
+        return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }
 
       const result = await authService.login(email, password);

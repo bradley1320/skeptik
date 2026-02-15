@@ -94,7 +94,7 @@ class AuthService {
 
     let decoded;
     try {
-      decoded = jwt.verify(refreshToken, config.jwt.refreshSecret);
+      decoded = jwt.verify(refreshToken, config.jwt.refreshSecret, { algorithms: ['HS256'] });
     } catch {
       await this.prisma.refreshToken.delete({ where: { id: record.id } });
       const err = new Error('Invalid or expired refresh token');

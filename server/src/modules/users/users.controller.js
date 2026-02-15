@@ -37,13 +37,15 @@ async function updateProfile(req, res, next) {
       return error(res, 'VALIDATION_ERROR', 'Email must be a non-empty string');
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim())) {
+    if (!emailRegex.test(normalizedEmail)) {
       return error(res, 'VALIDATION_ERROR', 'Invalid email format');
     }
 
     const service = getService(req.app.get('prisma'));
-    const user = await service.updateProfile(req.user.userId, { email });
+    const user = await service.updateProfile(req.user.userId, { email: normalizedEmail });
 
     return success(res, user);
   } catch (err) {
