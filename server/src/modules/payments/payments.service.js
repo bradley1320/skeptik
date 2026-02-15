@@ -9,6 +9,20 @@ const STATUS_MAP = {
   past_due: 'PAST_DUE',
 };
 
+/**
+ * Extract current period dates from a Stripe subscription object.
+ * Newer Stripe API versions moved these fields to items.data[0].
+ */
+function getPeriodDates(stripeSub) {
+  const item = stripeSub.items?.data?.[0];
+  const start = item?.current_period_start ?? stripeSub.current_period_start;
+  const end = item?.current_period_end ?? stripeSub.current_period_end;
+  return {
+    currentPeriodStart: new Date(start * 1000),
+    currentPeriodEnd: new Date(end * 1000),
+  };
+}
+
 class PaymentsService {
   constructor(prisma) {
     this.prisma = prisma;
@@ -107,6 +121,7 @@ class PaymentsService {
     const subscriptionId = session.subscription;
 
     const stripeSub = await stripe.subscriptions.retrieve(subscriptionId);
+    const period = getPeriodDates(stripeSub);
 
     await this.prisma.$transaction([
       this.prisma.subscription.create({
@@ -115,8 +130,7 @@ class PaymentsService {
           stripeSubscriptionId: subscriptionId,
           plan: 'pro',
           status: 'ACTIVE',
-          currentPeriodStart: new Date(stripeSub.current_period_start * 1000),
-          currentPeriodEnd: new Date(stripeSub.current_period_end * 1000),
+          ...period,
         },
       }),
       this.prisma.user.update({
@@ -139,13 +153,14 @@ class PaymentsService {
     });
     if (!subscription) return;
 
+    const period = getPeriodDates(stripeSub);
+
     await this.prisma.$transaction([
       this.prisma.subscription.update({
         where: { stripeSubscriptionId: stripeSub.id },
         data: {
           status,
-          currentPeriodStart: new Date(stripeSub.current_period_start * 1000),
-          currentPeriodEnd: new Date(stripeSub.current_period_end * 1000),
+          ...period,
         },
       }),
       this.prisma.user.update({

@@ -122,7 +122,7 @@ export default function Settings() {
           <div className="space-y-3">
             <div className="flex items-center gap-3">
               <span className="text-sm text-slate-400">Tier:</span>
-              {user?.tier === 'pro' ? (
+              {user?.tier?.toUpperCase() === 'PRO' ? (
                 <span className="text-xs font-semibold bg-emerald-500/20 text-emerald-400 px-2.5 py-0.5 rounded-full">
                   Pro
                 </span>
@@ -137,7 +137,7 @@ export default function Settings() {
                 Member since: <span className="text-slate-200">{memberSince}</span>
               </p>
             )}
-            {user?.tier === 'pro' ? (
+            {user?.tier?.toUpperCase() === 'PRO' ? (
               <button
                 onClick={handleManageBilling}
                 disabled={billingLoading}

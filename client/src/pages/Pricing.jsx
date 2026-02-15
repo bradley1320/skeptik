@@ -24,7 +24,7 @@ export default function Pricing() {
   const [error, setError] = useState(null)
 
   const isLoggedIn = !!user
-  const isPro = user?.tier === 'pro'
+  const isPro = user?.tier?.toUpperCase() === 'PRO'
 
   const handleUpgrade = async () => {
     setError(null)
