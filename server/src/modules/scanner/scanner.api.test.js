@@ -15,6 +15,12 @@ jest.mock('bcrypt', () => ({
   compare: jest.fn(),
 }));
 
+jest.mock('../../middleware/rateLimiter', () => ({
+  createAnonymousLimiter: jest.fn(),
+  freeTierLimiter: jest.fn(() => (req, res, next) => next()),
+  scanRateLimiter: jest.fn(() => (req, res, next) => next()),
+}));
+
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const config = require('../../config');
@@ -33,17 +39,6 @@ beforeEach(() => {
 });
 
 describe('POST /api/scan (anonymous)', () => {
-  test('returns scan result for valid text', async () => {
-    const res = await request(app)
-      .post('/api/scan')
-      .send({ text: 'Software Engineer at Acme Corp. Requirements: 3 years experience with Node.js.' });
-
-    expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty('trustScore');
-    expect(res.body).toHaveProperty('verdict');
-    expect(res.body).toHaveProperty('flags');
-  });
-
   test('rejects empty text (400)', async () => {
     const res = await request(app)
       .post('/api/scan')
@@ -71,6 +66,17 @@ describe('POST /api/scan (anonymous)', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('VALIDATION_ERROR');
+  });
+
+  test('returns scan result for valid text', async () => {
+    const res = await request(app)
+      .post('/api/scan')
+      .send({ text: 'Software Engineer at Acme Corp. Requirements: 3 years experience with Node.js.' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('trustScore');
+    expect(res.body).toHaveProperty('verdict');
+    expect(res.body).toHaveProperty('flags');
   });
 });
 

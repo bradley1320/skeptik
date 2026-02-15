@@ -18,6 +18,18 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
       }
 
+      if (password.length < 8) {
+        return error(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters', 400);
+      }
+
+      if (!/\d/.test(password)) {
+        return error(res, 'VALIDATION_ERROR', 'Password must contain at least one number', 400);
+      }
+
+      if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+        return error(res, 'VALIDATION_ERROR', 'Password must contain at least one special character', 400);
+      }
+
       const result = await authService.register(email, password);
 
       res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);

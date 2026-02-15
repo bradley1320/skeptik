@@ -78,6 +78,26 @@ describe('POST /api/auth/register', () => {
     expect(res.body.error).toBe('EMAIL_EXISTS');
   });
 
+  test('rejects password without a number (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'new@test.com', password: 'Password!' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.message).toMatch(/number/);
+  });
+
+  test('rejects password without a special character (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'new@test.com', password: 'Password123' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.message).toMatch(/special character/);
+  });
+
   test('rejects missing email or password (400)', async () => {
     const res1 = await request(app)
       .post('/api/auth/register')
