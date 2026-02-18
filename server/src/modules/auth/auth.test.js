@@ -17,6 +17,7 @@ jest.mock('bcrypt', () => ({
 
 jest.mock('../../services/email', () => ({
   sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+  sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
 }));
 
 const request = require('supertest');
@@ -329,5 +330,117 @@ describe('POST /api/auth/resend-verification', () => {
     const res = await request(app).post('/api/auth/resend-verification');
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe('POST /api/auth/forgot-password', () => {
+  test('returns success for valid email (200)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-id-1',
+      email: 'test@test.com',
+    });
+    mockPrisma.user.update.mockResolvedValue({});
+
+    const { sendPasswordResetEmail } = require('../../services/email');
+
+    const res = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ email: 'test@test.com' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/password reset link/i);
+    expect(sendPasswordResetEmail).toHaveBeenCalled();
+  });
+
+  test('returns success even for unknown email (200)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ email: 'unknown@test.com' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/password reset link/i);
+  });
+
+  test('rejects missing email (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('POST /api/auth/reset-password', () => {
+  test('resets password with valid token (200)', async () => {
+    const crypto = require('crypto');
+    const rawToken = 'c'.repeat(64);
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-id-1',
+      email: 'test@test.com',
+      resetToken: hashedToken,
+      resetTokenExp: new Date(Date.now() + 60 * 60 * 1000),
+    });
+    mockPrisma.user.update.mockResolvedValue({});
+    mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 0 });
+
+    const res = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: rawToken, password: 'NewPassword123!' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/reset successfully/i);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-id-1' },
+      data: { passwordHash: '$2b$12$hashedpassword', resetToken: null, resetTokenExp: null },
+    });
+    expect(mockPrisma.refreshToken.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-id-1' },
+    });
+  });
+
+  test('rejects expired token (400)', async () => {
+    const crypto = require('crypto');
+    const rawToken = 'd'.repeat(64);
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-id-2',
+      email: 'expired@test.com',
+      resetToken: hashedToken,
+      resetTokenExp: new Date(Date.now() - 1000),
+    });
+
+    const res = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: rawToken, password: 'NewPassword123!' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('TOKEN_EXPIRED');
+  });
+
+  test('rejects invalid token (400)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: 'bad-token', password: 'NewPassword123!' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVALID_TOKEN');
+  });
+
+  test('rejects weak password (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: 'some-token', password: 'short' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.message).toMatch(/8 characters/);
   });
 });

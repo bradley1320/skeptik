@@ -25,4 +25,26 @@ async function sendVerificationEmail(email, token) {
   });
 }
 
-module.exports = { sendVerificationEmail };
+async function sendPasswordResetEmail(email, token) {
+  if (!resend) {
+    console.warn('RESEND_API_KEY not set — skipping password reset email');
+    return;
+  }
+
+  const resetUrl = `${config.clientUrl}/reset-password?token=${token}`;
+
+  await resend.emails.send({
+    from: 'Skeptik <onboarding@resend.dev>',
+    to: email,
+    subject: 'Reset your Skeptik password',
+    html: `
+      <h2>Password Reset</h2>
+      <p>Click the link below to reset your password:</p>
+      <p><a href="${resetUrl}">Reset Password</a></p>
+      <p>This link expires in 1 hour.</p>
+      <p>If you didn't request a password reset, you can safely ignore this email.</p>
+    `,
+  });
+}
+
+module.exports = { sendVerificationEmail, sendPasswordResetEmail };

@@ -2,10 +2,11 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const config = require('../../config');
-const { sendVerificationEmail } = require('../../services/email');
+const { sendVerificationEmail, sendPasswordResetEmail } = require('../../services/email');
 
 const SALT_ROUNDS = 12;
 const VERIFY_TOKEN_EXPIRY_HOURS = 24;
+const RESET_TOKEN_EXPIRY_HOURS = 1;
 
 class AuthService {
   constructor(prisma) {
@@ -206,6 +207,62 @@ class AuthService {
     await sendVerificationEmail(user.email, rawToken);
 
     return { message: 'Verification email sent' };
+  }
+
+  async forgotPassword(email) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    // Silently return to prevent email enumeration
+    if (!user) return;
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const resetToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const resetTokenExp = new Date(Date.now() + RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { resetToken, resetTokenExp },
+    });
+
+    await sendPasswordResetEmail(normalizedEmail, rawToken);
+  }
+
+  async resetPassword(rawToken, newPassword) {
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    const user = await this.prisma.user.findUnique({
+      where: { resetToken: hashedToken },
+    });
+
+    if (!user) {
+      const err = new Error('Invalid or expired reset token');
+      err.code = 'INVALID_TOKEN';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (user.resetTokenExp < new Date()) {
+      const err = new Error('Reset token has expired');
+      err.code = 'TOKEN_EXPIRED';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash, resetToken: null, resetTokenExp: null },
+    });
+
+    // Revoke all refresh tokens for this user
+    await this.prisma.refreshToken.deleteMany({
+      where: { userId: user.id },
+    });
   }
 
   async _generateTokens(user) {

@@ -126,7 +126,64 @@ function makeController(authService) {
     }
   }
 
-  return { register, login, refresh, logout, verifyEmail, resendVerification };
+  async function forgotPassword(req, res, next) {
+    try {
+      const { email } = req.body;
+
+      if (!email) {
+        return error(res, 'VALIDATION_ERROR', 'Email is required', 400);
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email.trim())) {
+        return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
+      }
+
+      await authService.forgotPassword(email);
+
+      // Always return success to prevent email enumeration
+      return success(res, { message: 'If an account with that email exists, a password reset link has been sent.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async function resetPassword(req, res, next) {
+    try {
+      const { token, password } = req.body;
+
+      if (!token) {
+        return error(res, 'VALIDATION_ERROR', 'Reset token is required', 400);
+      }
+
+      if (!password) {
+        return error(res, 'VALIDATION_ERROR', 'Password is required', 400);
+      }
+
+      if (password.length < 8) {
+        return error(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters', 400);
+      }
+
+      if (!/\d/.test(password)) {
+        return error(res, 'VALIDATION_ERROR', 'Password must contain at least one number', 400);
+      }
+
+      if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+        return error(res, 'VALIDATION_ERROR', 'Password must contain at least one special character', 400);
+      }
+
+      await authService.resetPassword(token, password);
+
+      return success(res, { message: 'Password has been reset successfully.' });
+    } catch (err) {
+      if (err.code === 'INVALID_TOKEN' || err.code === 'TOKEN_EXPIRED') {
+        return error(res, err.code, err.message, err.statusCode);
+      }
+      next(err);
+    }
+  }
+
+  return { register, login, refresh, logout, verifyEmail, resendVerification, forgotPassword, resetPassword };
 }
 
 module.exports = makeController;

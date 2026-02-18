@@ -3,10 +3,12 @@ const rateLimit = require('express-rate-limit');
 const AuthService = require('./auth.service');
 const makeController = require('./auth.controller');
 const authenticate = require('../../middleware/authenticate');
+const config = require('../../config');
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 10, // 10 attempts per window
+  skip: () => config.env === 'test',
   keyGenerator: (req) => req.ip,
   handler: (req, res) => {
     res.status(429).json({
@@ -28,6 +30,8 @@ function createAuthRouter(prisma) {
   router.post('/refresh', authLimiter, controller.refresh);
   router.post('/logout', authenticate, controller.logout);
   router.get('/verify-email', controller.verifyEmail);
+  router.post('/forgot-password', authLimiter, controller.forgotPassword);
+  router.post('/reset-password', authLimiter, controller.resetPassword);
 
   const resendLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

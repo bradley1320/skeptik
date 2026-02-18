@@ -33,3 +33,13 @@ export async function resendVerification() {
   const response = await api.post('/auth/resend-verification')
   return response.data
 }
+
+export async function forgotPassword(email) {
+  const response = await api.post('/auth/forgot-password', { email })
+  return response.data
+}
+
+export async function resetPassword(token, password) {
+  const response = await api.post('/auth/reset-password', { token, password })
+  return response.data
+}
