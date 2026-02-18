@@ -59,17 +59,27 @@ function extractText(html) {
   // Remove non-content elements
   $('script, style, nav, footer, header, aside, noscript, iframe').remove();
 
-  // Try to find main content via specific selectors
+  // Try to find main content via specific selectors (site-specific first, then generic)
   const contentSelectors = [
-    'main',
-    'article',
-    '[role="main"]',
+    // LinkedIn
+    '.show-more-less-html__markup',
+    '.description__text',
+    '.decorated-job-posting__details',
+    // Indeed
+    '#jobDescriptionText',
+    '.jobsearch-jobDescriptionText',
+    '#jobDescription',
+    // Generic job boards
     '.job-description',
     '#job-description',
     '.posting-description',
     '.job-posting',
     '.job-details',
     '.job-content',
+    // Fallback structural
+    'main',
+    'article',
+    '[role="main"]',
   ];
 
   let text = '';
@@ -151,8 +161,9 @@ async function scrapeUrl(url) {
         maxRedirects: 0,
         [agentKey]: agent,
         headers: {
-          'User-Agent': 'Skeptik/1.0 (Job Posting Analyzer)',
-          'Accept': 'text/html',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
         },
         responseType: 'text',
         validateStatus: (status) => status < 400 || (status >= 300 && status < 400),
@@ -206,11 +217,14 @@ async function scrapeUrl(url) {
     }
     if (err.response) {
       const status = err.response.status;
-      if (status === 403 || status === 404) {
-        return { success: false, error: 'BLOCKED', message: 'Page blocked or not found — try pasting the text instead' };
+      if (status === 999 || status === 403 || status === 401) {
+        return { success: false, error: 'BLOCKED', message: 'This site blocked the request — try copying and pasting the job posting text instead' };
+      }
+      if (status === 404) {
+        return { success: false, error: 'BLOCKED', message: 'Page not found — check the URL and try again' };
       }
     }
-    return { success: false, error: 'BLOCKED', message: 'Page blocked or not found — try pasting the text instead' };
+    return { success: false, error: 'BLOCKED', message: 'Could not fetch this page — try pasting the job posting text instead' };
   }
 
   // 6. Verify content type is HTML
