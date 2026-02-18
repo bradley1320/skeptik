@@ -3,11 +3,19 @@ const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
+const Sentry = require('@sentry/node');
 const config = require('./config');
 const errorHandler = require('./middleware/errorHandler');
 const createAuthRouter = require('./modules/auth/auth.router');
 const webhookRouter = require('./modules/payments/payments.webhook');
 const { PrismaClient } = require('@prisma/client');
+
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.NODE_ENV || 'development',
+  });
+}
 
 const prisma = new PrismaClient();
 const app = express();

@@ -1,3 +1,5 @@
+const Sentry = require('@sentry/node');
+
 function errorHandler(err, req, res, next) {
   console.error(`[ERROR] ${err.message}`);
 
@@ -35,6 +37,11 @@ function errorHandler(err, req, res, next) {
 
   // Custom errors with statusCode
   const statusCode = err.statusCode || 500;
+
+  if (statusCode >= 500) {
+    Sentry.captureException(err);
+  }
+
   const message =
     process.env.NODE_ENV === 'production'
       ? 'An unexpected error occurred.'
