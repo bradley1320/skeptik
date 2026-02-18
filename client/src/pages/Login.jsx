@@ -14,7 +14,7 @@ const ERROR_MESSAGES = {
 }
 
 export default function Login() {
-  const { login, googleLogin, user, isLoading: authLoading, setUser } = useAuth()
+  const { login, googleLogin, user, isLoading: authLoading, completeLogin } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -47,6 +47,9 @@ export default function Login() {
         })
       }
     }
+    script.onerror = () => {
+      console.warn('Failed to load Google Sign-In SDK')
+    }
     document.head.appendChild(script)
     return () => { script.remove() }
   }, [user])
@@ -76,6 +79,7 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (isLoading) return
     setError('')
     setIsLoading(true)
     try {
@@ -95,11 +99,12 @@ export default function Login() {
 
   const handle2FASubmit = async (e) => {
     e.preventDefault()
+    if (isLoading) return
     setError('')
     setIsLoading(true)
     try {
       const result = await verify2FA(tempToken, totpCode)
-      setUser(result.user)
+      completeLogin(result.user, result.accessToken)
       navigate('/dashboard')
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)

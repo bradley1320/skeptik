@@ -78,6 +78,12 @@ export function AuthProvider({ children }) {
     setAccessToken(null)
   }
 
+  const completeLogin = (userData, token) => {
+    setUser(userData)
+    setAccessToken(token)
+    setError(null)
+  }
+
   const value = {
     user,
     accessToken,
@@ -88,6 +94,7 @@ export function AuthProvider({ children }) {
     register: handleRegister,
     logout: handleLogout,
     setUser,
+    completeLogin,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

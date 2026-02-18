@@ -44,7 +44,7 @@ export default function Navbar() {
               >
                 Settings
               </Link>
-              <span className="text-xs text-slate-500">{user.email}</span>
+              <span className="text-xs text-slate-500 truncate max-w-[160px]">{user.email}</span>
               <button
                 onClick={handleLogout}
                 className="text-sm font-medium text-slate-400 hover:text-white transition-colors"

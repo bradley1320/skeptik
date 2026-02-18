@@ -87,7 +87,7 @@ class AuthService {
     if (user.twoFactorEnabled) {
       const tempToken = jwt.sign(
         { userId: user.id, purpose: '2fa' },
-        config.jwt.accessSecret,
+        config.jwt.twoFactorSecret,
         { expiresIn: '5m' }
       );
       return { requires2FA: true, tempToken };
@@ -105,7 +105,7 @@ class AuthService {
   async verify2FA(tempToken, code) {
     let decoded;
     try {
-      decoded = jwt.verify(tempToken, config.jwt.accessSecret, { algorithms: ['HS256'] });
+      decoded = jwt.verify(tempToken, config.jwt.twoFactorSecret, { algorithms: ['HS256'] });
     } catch {
       const err = new Error('Invalid or expired 2FA token');
       err.code = 'INVALID_TOKEN';
@@ -129,7 +129,11 @@ class AuthService {
     }
 
     const { authenticator } = require('otplib');
-    const isValid = authenticator.verify({ token: code, secret: user.twoFactorSecret });
+    // Generate expected token and use timing-safe comparison
+    const expected = authenticator.generate(user.twoFactorSecret);
+    const codeBuffer = Buffer.from(code.padEnd(expected.length));
+    const expectedBuffer = Buffer.from(expected);
+    const isValid = codeBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(codeBuffer, expectedBuffer);
     if (!isValid) {
       const err = new Error('Invalid TOTP code');
       err.code = 'INVALID_CODE';
@@ -250,7 +254,31 @@ class AuthService {
       { expiresIn: config.jwt.accessExpiresIn }
     );
 
-    return { accessToken };
+    // Rotate: delete old refresh token and issue a new one
+    const newRefreshTokenRecord = await this.prisma.$transaction(async (tx) => {
+      await tx.refreshToken.delete({ where: { id: record.id } });
+      const newRecord = await tx.refreshToken.create({
+        data: {
+          userId: user.id,
+          token: 'placeholder',
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        },
+      });
+      return newRecord;
+    });
+
+    const newRefreshToken = jwt.sign(
+      { userId: user.id, tokenId: newRefreshTokenRecord.id },
+      config.jwt.refreshSecret,
+      { expiresIn: config.jwt.refreshExpiresIn }
+    );
+
+    await this.prisma.refreshToken.update({
+      where: { id: newRefreshTokenRecord.id },
+      data: { token: newRefreshToken },
+    });
+
+    return { accessToken, refreshToken: newRefreshToken };
   }
 
   async logout(refreshToken) {
@@ -332,8 +360,8 @@ class AuthService {
       where: { email: normalizedEmail },
     });
 
-    // Silently return to prevent email enumeration
-    if (!user) return;
+    // Silently return to prevent email enumeration (also for Google OAuth users)
+    if (!user || user.authProvider === 'GOOGLE') return;
 
     const rawToken = crypto.randomBytes(32).toString('hex');
     const resetToken = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -361,6 +389,13 @@ class AuthService {
       throw err;
     }
 
+    if (user.authProvider === 'GOOGLE') {
+      const err = new Error('Password reset is not available for Google accounts');
+      err.code = 'GOOGLE_ACCOUNT';
+      err.statusCode = 400;
+      throw err;
+    }
+
     if (user.resetTokenExp < new Date()) {
       const err = new Error('Reset token has expired');
       err.code = 'TOKEN_EXPIRED';
@@ -370,15 +405,16 @@ class AuthService {
 
     const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash, resetToken: null, resetTokenExp: null },
-    });
-
-    // Revoke all refresh tokens for this user
-    await this.prisma.refreshToken.deleteMany({
-      where: { userId: user.id },
-    });
+    // Atomic: update password + revoke all sessions in one transaction
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash, resetToken: null, resetTokenExp: null },
+      }),
+      this.prisma.refreshToken.deleteMany({
+        where: { userId: user.id },
+      }),
+    ]);
   }
 
   async _generateTokens(user) {
@@ -388,23 +424,21 @@ class AuthService {
       { expiresIn: config.jwt.accessExpiresIn }
     );
 
-    const refreshTokenRecord = await this.prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        token: 'placeholder',
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      },
-    });
-
+    // Generate a random token ID upfront so we can sign the JWT before the DB write
+    const tokenId = crypto.randomUUID();
     const refreshToken = jwt.sign(
-      { userId: user.id, tokenId: refreshTokenRecord.id },
+      { userId: user.id, tokenId },
       config.jwt.refreshSecret,
       { expiresIn: config.jwt.refreshExpiresIn }
     );
 
-    await this.prisma.refreshToken.update({
-      where: { id: refreshTokenRecord.id },
-      data: { token: refreshToken },
+    await this.prisma.refreshToken.create({
+      data: {
+        id: tokenId,
+        userId: user.id,
+        token: refreshToken,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
     });
 
     return { accessToken, refreshToken };

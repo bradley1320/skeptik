@@ -86,9 +86,10 @@ function Landing() {
   const [usage, setUsage] = useState(null)
 
   useEffect(() => {
-    if (user) {
-      getUsage().then(setUsage).catch(() => {})
-    }
+    if (!user) return
+    let cancelled = false
+    getUsage().then((data) => { if (!cancelled) setUsage(data) }).catch(() => {})
+    return () => { cancelled = true }
   }, [user, scanResult])
 
   return (

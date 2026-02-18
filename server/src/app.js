@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const rateLimit = require('express-rate-limit');
 const config = require('./config');
 const errorHandler = require('./middleware/errorHandler');
 const createAuthRouter = require('./modules/auth/auth.router');
@@ -56,13 +57,29 @@ const paymentsRouter = require('./modules/payments/payments.router');
 
 const { getSharedScan } = require('./modules/scanner/scanner.controller');
 
+const sharedScanLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyGenerator: (req) => req.ip,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 app.use('/api/scan', scanRouter);
 app.use('/api/scans', scansRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/payments', paymentsRouter);
-app.get('/api/shared/:token', getSharedScan);
+app.get('/api/shared/:token', sharedScanLimiter, getSharedScan);
 
 // Global error handler
 app.use(errorHandler);
+
+// Graceful shutdown — close Prisma connection pool
+async function shutdown() {
+  await prisma.$disconnect();
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 module.exports = { app, prisma };

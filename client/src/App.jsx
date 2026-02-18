@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
+import ErrorBoundary from './components/ErrorBoundary'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -17,6 +18,7 @@ import NotFound from './pages/NotFound'
 function App() {
   return (
     <BrowserRouter>
+      <ErrorBoundary>
       <AuthProvider>
         <Layout>
           <Routes>
@@ -34,6 +36,7 @@ function App() {
           </Routes>
         </Layout>
       </AuthProvider>
+      </ErrorBoundary>
     </BrowserRouter>
   )
 }

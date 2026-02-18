@@ -9,7 +9,7 @@ async function sendVerificationEmail(email, token) {
     return;
   }
 
-  const verifyUrl = `${config.clientUrl}/verify-email?token=${token}`;
+  const verifyUrl = `${config.clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
 
   await resend.emails.send({
     from: 'Skeptik <onboarding@resend.dev>',
@@ -31,7 +31,7 @@ async function sendPasswordResetEmail(email, token) {
     return;
   }
 
-  const resetUrl = `${config.clientUrl}/reset-password?token=${token}`;
+  const resetUrl = `${config.clientUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
   await resend.emails.send({
     from: 'Skeptik <onboarding@resend.dev>',

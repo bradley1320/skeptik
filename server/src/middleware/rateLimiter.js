@@ -16,10 +16,11 @@ function createAnonymousLimiter() {
   });
 }
 
-function freeTierLimiter(prisma) {
+function freeTierLimiter() {
   return async (req, res, next) => {
     if (!req.user || req.user.tier === 'PRO') return next();
 
+    const prisma = req.app.get('prisma');
     const startOfMonth = new Date();
     startOfMonth.setDate(1);
     startOfMonth.setHours(0, 0, 0, 0);
@@ -48,9 +49,9 @@ function freeTierLimiter(prisma) {
   };
 }
 
-function scanRateLimiter(prisma) {
+function scanRateLimiter() {
   const anonLimiter = createAnonymousLimiter();
-  const freeLimit = freeTierLimiter(prisma);
+  const freeLimit = freeTierLimiter();
   return (req, res, next) => {
     if (!req.user) {
       return anonLimiter(req, res, next);

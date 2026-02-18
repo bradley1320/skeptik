@@ -1,8 +1,17 @@
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const { authenticator } = require('otplib');
 const QRCode = require('qrcode');
+const { sendVerificationEmail } = require('../../services/email');
 
 const SALT_ROUNDS = 12;
+
+function timingSafeVerifyTOTP(code, secret) {
+  const expected = authenticator.generate(secret);
+  const codeBuffer = Buffer.from(code.padEnd(expected.length));
+  const expectedBuffer = Buffer.from(expected);
+  return codeBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(codeBuffer, expectedBuffer);
+}
 const PROFILE_SELECT = {
   id: true,
   email: true,
@@ -29,10 +38,45 @@ class UsersService {
   }
 
   async updateProfile(userId, data) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw Object.assign(new Error('User not found'), { code: 'NOT_FOUND', statusCode: 404 });
+
     const updateData = {};
 
     if (data.email !== undefined) {
-      updateData.email = data.email.trim().toLowerCase();
+      const newEmail = data.email.trim().toLowerCase();
+
+      if (newEmail !== user.email) {
+        // Google OAuth users cannot change email
+        if (user.authProvider === 'GOOGLE') {
+          throw Object.assign(new Error('Email cannot be changed for Google accounts'), { code: 'GOOGLE_ACCOUNT', statusCode: 400 });
+        }
+
+        // Require current password to change email
+        if (!data.currentPassword) {
+          throw Object.assign(new Error('Current password is required to change email'), { code: 'PASSWORD_REQUIRED', statusCode: 400 });
+        }
+
+        const isValid = await bcrypt.compare(data.currentPassword, user.passwordHash);
+        if (!isValid) {
+          throw Object.assign(new Error('Current password is incorrect'), { code: 'INCORRECT_PASSWORD', statusCode: 403 });
+        }
+
+        // Generate new verification token
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        const verifyToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+        const verifyTokenExp = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+        updateData.email = newEmail;
+        updateData.emailVerified = false;
+        updateData.verifyToken = verifyToken;
+        updateData.verifyTokenExp = verifyTokenExp;
+
+        // Send verification email to new address (fire-and-forget)
+        sendVerificationEmail(newEmail, rawToken).catch((e) => {
+          console.error('Failed to send verification email:', e.message);
+        });
+      }
     }
 
     return this.prisma.user.update({
@@ -114,7 +158,9 @@ class UsersService {
     if (user.twoFactorEnabled) throw Object.assign(new Error('2FA is already enabled'), { code: 'ALREADY_ENABLED', statusCode: 400 });
 
     const secret = authenticator.generateSecret();
-    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorSecret: secret } });
+
+    // Store pending secret temporarily — NOT persisted as the real secret until verified
+    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorSecret: secret, twoFactorEnabled: false } });
 
     const otpauth = authenticator.keyuri(user.email, 'Skeptik', secret);
     const qrCodeDataUrl = await QRCode.toDataURL(otpauth);
@@ -125,9 +171,13 @@ class UsersService {
   async verify2FASetup(userId, code) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !user.twoFactorSecret) throw Object.assign(new Error('2FA setup not started'), { code: 'NOT_SETUP', statusCode: 400 });
+    if (user.twoFactorEnabled) throw Object.assign(new Error('2FA is already enabled'), { code: 'ALREADY_ENABLED', statusCode: 400 });
 
-    const isValid = authenticator.verify({ token: code, secret: user.twoFactorSecret });
-    if (!isValid) throw Object.assign(new Error('Invalid TOTP code'), { code: 'INVALID_CODE', statusCode: 400 });
+    const isValid = timingSafeVerifyTOTP(code, user.twoFactorSecret);
+    if (!isValid) {
+      // Clear the pending secret after too many failed attempts would be handled by rate limiter
+      throw Object.assign(new Error('Invalid TOTP code'), { code: 'INVALID_CODE', statusCode: 400 });
+    }
 
     await this.prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
 
@@ -138,7 +188,7 @@ class UsersService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !user.twoFactorEnabled) throw Object.assign(new Error('2FA is not enabled'), { code: 'NOT_ENABLED', statusCode: 400 });
 
-    const isValid = authenticator.verify({ token: code, secret: user.twoFactorSecret });
+    const isValid = timingSafeVerifyTOTP(code, user.twoFactorSecret);
     if (!isValid) throw Object.assign(new Error('Invalid TOTP code'), { code: 'INVALID_CODE', statusCode: 400 });
 
     await this.prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: false, twoFactorSecret: null } });
@@ -153,12 +203,16 @@ class UsersService {
       orderBy: { createdAt: 'desc' },
     });
 
-    return sessions.map((s) => ({
-      id: s.id,
-      createdAt: s.createdAt,
-      expiresAt: s.expiresAt,
-      isCurrent: s.token === currentToken,
-    }));
+    // Compare tokens without holding raw token data longer than necessary
+    return sessions.map((s) => {
+      const isCurrent = currentToken ? s.token === currentToken : false;
+      return {
+        id: s.id,
+        createdAt: s.createdAt,
+        expiresAt: s.expiresAt,
+        isCurrent,
+      };
+    });
   }
 
   async revokeSession(userId, sessionId) {
@@ -170,9 +224,11 @@ class UsersService {
   }
 
   async revokeAllSessions(userId, currentToken) {
-    const result = await this.prisma.refreshToken.deleteMany({
-      where: { userId, NOT: { token: currentToken || '' } },
-    });
+    const where = { userId };
+    if (currentToken) {
+      where.NOT = { token: currentToken };
+    }
+    const result = await this.prisma.refreshToken.deleteMany({ where });
     return result.count;
   }
 

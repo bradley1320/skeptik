@@ -28,7 +28,21 @@ function createAuthRouter(prisma) {
   router.post('/register', authLimiter, controller.register);
   router.post('/login', authLimiter, controller.login);
   router.post('/google', authLimiter, controller.googleLogin);
-  router.post('/verify-2fa', authLimiter, controller.verify2FA);
+  const twoFactorLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5, // Stricter: only 5 attempts per 15 min
+    skip: () => config.env === 'test',
+    keyGenerator: (req) => req.ip,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Too many 2FA attempts. Please try again in 15 minutes.',
+      });
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+  router.post('/verify-2fa', twoFactorLimiter, controller.verify2FA);
   router.post('/refresh', authLimiter, controller.refresh);
   router.post('/logout', authenticate, controller.logout);
   router.get('/verify-email', controller.verifyEmail);

@@ -10,6 +10,7 @@ export default function VerifyEmail() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
+    let cancelled = false
     const token = searchParams.get('token')
     if (!token) {
       setStatus('error')
@@ -19,17 +20,19 @@ export default function VerifyEmail() {
 
     verifyEmail(token)
       .then((data) => {
+        if (cancelled) return
         setStatus('success')
         setMessage(data.message)
-        // Update local user state if logged in
         if (user) {
           setUser({ ...user, emailVerified: true })
         }
       })
       .catch((err) => {
+        if (cancelled) return
         setStatus('error')
         setMessage(err.message || 'Verification failed. The link may be expired or invalid.')
       })
+    return () => { cancelled = true }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

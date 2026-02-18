@@ -169,9 +169,9 @@ async function getScanHistory(req, res, next) {
       where.inputType = req.query.inputType.toUpperCase();
     }
 
-    // Text search (searches inputText and inputUrl)
+    // Text search (searches inputText and inputUrl) — limit length to prevent abuse
     if (req.query.search && typeof req.query.search === 'string' && req.query.search.trim()) {
-      const term = req.query.search.trim();
+      const term = req.query.search.trim().slice(0, 200);
       where.OR = [
         { inputText: { contains: term, mode: 'insensitive' } },
         { inputUrl: { contains: term, mode: 'insensitive' } },
@@ -234,14 +234,31 @@ async function getAnalytics(req, res, next) {
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     thirtyDaysAgo.setHours(0, 0, 0, 0);
 
-    // Get all scans in the last 30 days for this user
-    const recentScans = await prisma.scan.findMany({
-      where: { userId, createdAt: { gte: thirtyDaysAgo } },
-      select: { createdAt: true, verdict: true, trustScore: true },
-      orderBy: { createdAt: 'asc' },
-    });
+    // Use aggregation queries instead of loading all scans into memory
+    const [recentScans, verdictGroups, totalScans, avgResult] = await Promise.all([
+      // Scans per day — only fetch date, not full scan objects
+      prisma.scan.findMany({
+        where: { userId, createdAt: { gte: thirtyDaysAgo } },
+        select: { createdAt: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+      // Verdict distribution via groupBy
+      prisma.scan.groupBy({
+        by: ['verdict'],
+        where: { userId, createdAt: { gte: thirtyDaysAgo } },
+        _count: { verdict: true },
+      }),
+      // Total scans (all time)
+      prisma.scan.count({ where: { userId } }),
+      // Average trust score
+      prisma.scan.aggregate({
+        where: { userId, createdAt: { gte: thirtyDaysAgo } },
+        _avg: { trustScore: true },
+        _count: true,
+      }),
+    ]);
 
-    // Scans per day
+    // Build scans per day
     const scansPerDay = {};
     for (let d = new Date(thirtyDaysAgo); d <= new Date(); d.setDate(d.getDate() + 1)) {
       scansPerDay[d.toISOString().split('T')[0]] = 0;
@@ -252,27 +269,15 @@ async function getAnalytics(req, res, next) {
     }
     const scansOverTime = Object.entries(scansPerDay).map(([date, count]) => ({ date, count }));
 
-    // Verdict distribution
-    const verdictCounts = {};
-    let totalScore = 0;
-    for (const scan of recentScans) {
-      verdictCounts[scan.verdict] = (verdictCounts[scan.verdict] || 0) + 1;
-      totalScore += scan.trustScore;
-    }
-    const verdictDistribution = Object.entries(verdictCounts).map(([verdict, count]) => ({ verdict, count }));
-
-    // Total scans
-    const totalScans = await prisma.scan.count({ where: { userId } });
-
-    // Average trust score
-    const avgTrustScore = recentScans.length > 0 ? Math.round(totalScore / recentScans.length) : null;
+    const verdictDistribution = verdictGroups.map((g) => ({ verdict: g.verdict, count: g._count.verdict }));
+    const avgTrustScore = avgResult._avg.trustScore != null ? Math.round(avgResult._avg.trustScore) : null;
 
     return success(res, {
       scansOverTime,
       verdictDistribution,
       totalScans,
       avgTrustScore,
-      recentScanCount: recentScans.length,
+      recentScanCount: avgResult._count,
     });
   } catch (err) {
     next(err);

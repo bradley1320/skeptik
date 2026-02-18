@@ -4,7 +4,7 @@ const { success, error } = require('../../utils/responses');
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: config.env === 'production',
-  sameSite: config.env === 'production' ? 'none' : 'strict',
+  sameSite: 'lax',
   maxAge: 7 * 24 * 60 * 60 * 1000,
   path: '/',
 };
@@ -80,7 +80,13 @@ function makeController(authService) {
     try {
       const refreshToken = req.cookies?.refreshToken;
       const result = await authService.refresh(refreshToken);
-      return success(res, result);
+
+      // Rotate: set the new refresh token cookie
+      if (result.refreshToken) {
+        res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      }
+
+      return success(res, { accessToken: result.accessToken });
     } catch (err) {
       if (err.code === 'INVALID_TOKEN') {
         return error(res, err.code, err.message, err.statusCode);

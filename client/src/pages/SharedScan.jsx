@@ -10,17 +10,19 @@ export default function SharedScan() {
   const [error, setError] = useState(null)
 
   useEffect(() => {
+    let cancelled = false
     async function fetchScan() {
       try {
         const data = await getSharedScan(token)
-        setScan(data)
+        if (!cancelled) setScan(data)
       } catch (err) {
-        setError(err.status === 404 ? 'This shared scan was not found or has been removed.' : err.message)
+        if (!cancelled) setError(err.status === 404 ? 'This shared scan was not found or has been removed.' : err.message)
       } finally {
-        setIsLoading(false)
+        if (!cancelled) setIsLoading(false)
       }
     }
     fetchScan()
+    return () => { cancelled = true }
   }, [token])
 
   if (isLoading) {

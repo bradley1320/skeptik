@@ -27,7 +27,7 @@ async function getProfile(req, res, next) {
 
 async function updateProfile(req, res, next) {
   try {
-    const { email } = req.body;
+    const { email, currentPassword } = req.body;
 
     if (email === undefined) {
       return error(res, 'VALIDATION_ERROR', 'No valid fields to update');
@@ -45,12 +45,15 @@ async function updateProfile(req, res, next) {
     }
 
     const service = getService(req.app.get('prisma'));
-    const user = await service.updateProfile(req.user.userId, { email: normalizedEmail });
+    const user = await service.updateProfile(req.user.userId, { email: normalizedEmail, currentPassword });
 
     return success(res, user);
   } catch (err) {
     if (err.code === 'P2002') {
       return error(res, 'CONFLICT', 'Email already in use', 409);
+    }
+    if (['GOOGLE_ACCOUNT', 'PASSWORD_REQUIRED', 'INCORRECT_PASSWORD'].includes(err.code)) {
+      return error(res, err.code, err.message, err.statusCode);
     }
     next(err);
   }

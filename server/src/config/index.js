@@ -10,6 +10,7 @@ const config = {
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET,
     refreshSecret: process.env.JWT_REFRESH_SECRET,
+    twoFactorSecret: process.env.JWT_2FA_SECRET || process.env.JWT_ACCESS_SECRET,
     accessExpiresIn: '15m',
     refreshExpiresIn: '7d',
   },
@@ -26,5 +27,14 @@ const config = {
   },
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
 };
+
+// Validate required env vars at startup
+if (config.env !== 'test') {
+  const required = ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'];
+  const missing = required.filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+  }
+}
 
 module.exports = config;

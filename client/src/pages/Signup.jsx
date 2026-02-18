@@ -48,6 +48,9 @@ export default function Signup() {
         })
       }
     }
+    script.onerror = () => {
+      console.warn('Failed to load Google Sign-In SDK')
+    }
     document.head.appendChild(script)
     return () => { script.remove() }
   }, [user])
@@ -85,6 +88,7 @@ export default function Signup() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (isLoading) return
     setError('')
     if (!validate()) return
     setIsLoading(true)

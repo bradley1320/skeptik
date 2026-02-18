@@ -26,12 +26,23 @@ export default function Pricing() {
   const isLoggedIn = !!user
   const isPro = user?.tier?.toUpperCase() === 'PRO'
 
+  function safeRedirect(url) {
+    try {
+      const parsed = new URL(url)
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        window.location.href = url
+        return
+      }
+    } catch { /* invalid URL */ }
+    setError('Invalid redirect URL received')
+  }
+
   const handleUpgrade = async () => {
     setError(null)
     setCheckoutLoading(true)
     try {
       const { url } = await createCheckoutSession('pro')
-      window.location.href = url
+      safeRedirect(url)
     } catch (err) {
       setError(err.message || 'Failed to start checkout')
       setCheckoutLoading(false)
@@ -43,7 +54,7 @@ export default function Pricing() {
     setPortalLoading(true)
     try {
       const { url } = await createPortalSession()
-      window.location.href = url
+      safeRedirect(url)
     } catch (err) {
       setError(err.message || 'Failed to open billing portal')
       setPortalLoading(false)

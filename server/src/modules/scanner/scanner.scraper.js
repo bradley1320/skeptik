@@ -1,6 +1,8 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
 const dns = require('dns');
+const http = require('http');
+const https = require('https');
 const { URL } = require('url');
 
 /**
@@ -9,8 +11,15 @@ const { URL } = require('url');
 function isBlockedIP(ip) {
   // IPv6 checks
   if (ip === '::1') return true;
+  if (ip === '::') return true;
   if (ip.startsWith('fc') || ip.startsWith('fd')) return true; // fc00::/7
   if (ip.toLowerCase().startsWith('fe80')) return true; // fe80::/10
+
+  // IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1 or ::ffff:10.0.0.1)
+  const v4Mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (v4Mapped) {
+    return isBlockedIP(v4Mapped[1]);
+  }
 
   // IPv4 checks
   const parts = ip.split('.').map(Number);
@@ -18,14 +27,27 @@ function isBlockedIP(ip) {
 
   const [a, b] = parts;
 
+  if (a === 0) return true;                            // 0.0.0.0/8
   if (a === 127) return true;                          // 127.0.0.0/8
   if (a === 10) return true;                           // 10.0.0.0/8
   if (a === 172 && b >= 16 && b <= 31) return true;   // 172.16.0.0/12
   if (a === 192 && b === 168) return true;             // 192.168.0.0/16
   if (a === 169 && b === 254) return true;             // 169.254.0.0/16
-  if (a === 0 && parts[1] === 0 && parts[2] === 0 && parts[3] === 0) return true; // 0.0.0.0
 
   return false;
+}
+
+/**
+ * Create an HTTP(S) agent that pins connections to a specific IP address.
+ * This prevents DNS rebinding attacks by ensuring the resolved IP is used.
+ */
+function createPinnedAgent(ip, protocol) {
+  const AgentClass = protocol === 'https:' ? https.Agent : http.Agent;
+  return new AgentClass({
+    lookup: (hostname, options, callback) => {
+      callback(null, ip, ip.includes(':') ? 6 : 4);
+    },
+  });
 }
 
 /**
@@ -110,17 +132,24 @@ async function scrapeUrl(url) {
   }
 
   // 5. Make the HTTP request — follow redirects manually to validate each hop
+  //    Pin resolved IP via custom agent to prevent DNS rebinding attacks
   let response;
   let currentUrl = url;
+  let currentResolvedIP = resolved.address;
+  let currentProtocol = parsed.protocol;
   const maxRedirects = 5;
 
   try {
     for (let i = 0; i <= maxRedirects; i++) {
+      const agent = createPinnedAgent(currentResolvedIP, currentProtocol);
+      const agentKey = currentProtocol === 'https:' ? 'httpsAgent' : 'httpAgent';
+
       response = await axios.get(currentUrl, {
         timeout: 10000,
         maxContentLength: 2 * 1024 * 1024,
         maxBodyLength: 2 * 1024 * 1024,
         maxRedirects: 0,
+        [agentKey]: agent,
         headers: {
           'User-Agent': 'Skeptik/1.0 (Job Posting Analyzer)',
           'Accept': 'text/html',
@@ -128,6 +157,9 @@ async function scrapeUrl(url) {
         responseType: 'text',
         validateStatus: (status) => status < 400 || (status >= 300 && status < 400),
       });
+
+      // Clean up the agent
+      agent.destroy();
 
       // If not a redirect, we're done
       if (response.status < 300 || response.status >= 400) break;
@@ -165,6 +197,8 @@ async function scrapeUrl(url) {
       }
 
       currentUrl = redirectParsed.href;
+      currentResolvedIP = redirectResolved.address;
+      currentProtocol = redirectParsed.protocol;
     }
   } catch (err) {
     if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT' || err.message?.includes('timeout')) {

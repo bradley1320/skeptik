@@ -50,6 +50,8 @@ export async function exportScans() {
   const a = document.createElement('a')
   a.href = url
   a.download = 'skeptik-scans.csv'
+  document.body.appendChild(a)
   a.click()
+  document.body.removeChild(a)
   window.URL.revokeObjectURL(url)
 }

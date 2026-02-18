@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { HiOutlineSearch, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX, HiOutlineShare, HiOutlineClipboardCheck, HiOutlineDownload } from 'react-icons/hi'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
@@ -60,7 +60,7 @@ function SkeletonCard() {
   )
 }
 
-function ScanCard({ scan, isExpanded, onToggle, onShare }) {
+function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
   const verdictConfig = VERDICT_CONFIG[scan.verdict] || VERDICT_CONFIG.inconclusive
   const scoreColor = getScoreColorClass(scan.trustScore)
   const inputText = scan.inputText || scan.inputUrl || ''
@@ -77,6 +77,11 @@ function ScanCard({ scan, isExpanded, onToggle, onShare }) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }
+  }
+
+  async function handleUnshare(e) {
+    e.stopPropagation()
+    await onUnshare(scan.id)
   }
 
   return (
@@ -119,7 +124,17 @@ function ScanCard({ scan, isExpanded, onToggle, onShare }) {
             </div>
           </div>
         </button>
-        <div className="flex justify-end mt-2">
+        <div className="flex justify-end gap-3 mt-2">
+          {scan.shareToken && (
+            <button
+              onClick={handleUnshare}
+              className="flex items-center gap-1 text-xs text-slate-500 hover:text-red-400 transition-colors"
+              title="Remove shared link"
+            >
+              <HiOutlineX className="w-3.5 h-3.5" />
+              Unshare
+            </button>
+          )}
           <button
             onClick={handleShare}
             className="flex items-center gap-1 text-xs text-slate-400 hover:text-emerald-400 transition-colors"
@@ -166,41 +181,59 @@ export default function Dashboard() {
   const [verdictFilter, setVerdictFilter] = useState('')
 
   useEffect(() => {
-    if (showAnalytics && !analytics) {
-      getAnalytics().then(setAnalytics).catch(() => {})
-    }
+    if (!showAnalytics || analytics) return
+    let cancelled = false
+    getAnalytics().then((data) => { if (!cancelled) setAnalytics(data) }).catch(() => {})
+    return () => { cancelled = true }
   }, [showAnalytics, analytics])
 
   async function handleExport() {
     setExporting(true)
     try {
       await exportScans()
-    } catch { /* ignore */ }
+    } catch {
+      setError('Failed to export scans. Please try again.')
+    }
     setExporting(false)
   }
 
-  const fetchScans = useCallback(async (page, filters = {}) => {
+  // fetchScans for retry button (not used in effect)
+  function fetchScans(page, filters = {}) {
     setIsLoading(true)
     setError(null)
-    try {
-      const data = await getScanHistory(page, 10, filters)
-      setScans(data.scans)
-      setPagination(data.pagination)
-    } catch (err) {
-      console.error('Failed to fetch scans:', err)
-      setError(err.message || 'Failed to load scan history')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
+    getScanHistory(page, 10, filters)
+      .then((data) => { setScans(data.scans); setPagination(data.pagination) })
+      .catch((err) => { setError(err.message || 'Failed to load scan history') })
+      .finally(() => setIsLoading(false))
+  }
 
   // Refetch when page or filters change
   useEffect(() => {
-    const filters = {}
-    if (search) filters.search = search
-    if (verdictFilter) filters.verdict = verdictFilter
-    fetchScans(pagination.page, filters)
-  }, [pagination.page, search, verdictFilter, fetchScans])
+    let cancelled = false
+    async function load() {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const filters = {}
+        if (search) filters.search = search
+        if (verdictFilter) filters.verdict = verdictFilter
+        const data = await getScanHistory(pagination.page, 10, filters)
+        if (!cancelled) {
+          setScans(data.scans)
+          setPagination(data.pagination)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Failed to fetch scans:', err)
+          setError(err.message || 'Failed to load scan history')
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [pagination.page, search, verdictFilter])
 
   function handleSearch(e) {
     e.preventDefault()
@@ -238,6 +271,15 @@ export default function Dashboard() {
       return data.shareToken
     } catch {
       return null
+    }
+  }
+
+  async function handleUnshare(scanId) {
+    try {
+      await unshareScan(scanId)
+      setScans((prev) => prev.map((s) => s.id === scanId ? { ...s, shareToken: null } : s))
+    } catch {
+      // silently fail
     }
   }
 
@@ -450,6 +492,7 @@ export default function Dashboard() {
                 isExpanded={expandedId === scan.id}
                 onToggle={() => toggleExpand(scan.id)}
                 onShare={handleShare}
+                onUnshare={handleUnshare}
               />
             ))}
           </div>

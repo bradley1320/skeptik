@@ -120,7 +120,15 @@ export default function Settings() {
     setBillingLoading(true)
     try {
       const { url } = await createPortalSession()
-      window.location.href = url
+      try {
+        const parsed = new URL(url)
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          window.location.href = url
+          return
+        }
+      } catch { /* invalid URL */ }
+      setMessage({ type: 'error', text: 'Invalid redirect URL received.' })
+      setBillingLoading(false)
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Failed to open billing portal.' })
       setBillingLoading(false)
