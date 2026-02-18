@@ -75,6 +75,10 @@ async function changePassword(req, res, next) {
       return error(res, 'VALIDATION_ERROR', 'Current password and new password are required');
     }
 
+    if (currentPassword === newPassword) {
+      return error(res, 'VALIDATION_ERROR', 'New password must be different from current password');
+    }
+
     if (newPassword.length < 8) {
       return error(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters');
     }

@@ -45,6 +45,11 @@ export default function Settings() {
     e.preventDefault()
     setPasswordMessage(null)
 
+    if (currentPassword === newPassword) {
+      setPasswordMessage({ type: 'error', text: 'New password must be different from current password.' })
+      return
+    }
+
     if (newPassword !== confirmPassword) {
       setPasswordMessage({ type: 'error', text: 'New passwords do not match.' })
       return

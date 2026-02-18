@@ -153,6 +153,19 @@ describe('POST /api/users/me/password', () => {
     expect(res.body.error).toBe('VALIDATION_ERROR');
   });
 
+  test('returns 400 when new password matches current password', async () => {
+    const token = makeToken();
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'SamePass1!', newPassword: 'SamePass1!' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.message).toMatch(/different/);
+  });
+
   test('returns 400 for missing fields', async () => {
     const token = makeToken();
 
