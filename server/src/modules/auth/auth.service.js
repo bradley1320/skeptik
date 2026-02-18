@@ -83,6 +83,60 @@ class AuthService {
       throw err;
     }
 
+    // If 2FA is enabled, issue a short-lived temp token instead of full tokens
+    if (user.twoFactorEnabled) {
+      const tempToken = jwt.sign(
+        { userId: user.id, purpose: '2fa' },
+        config.jwt.accessSecret,
+        { expiresIn: '5m' }
+      );
+      return { requires2FA: true, tempToken };
+    }
+
+    const tokens = await this._generateTokens(user);
+
+    return {
+      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
+
+  async verify2FA(tempToken, code) {
+    let decoded;
+    try {
+      decoded = jwt.verify(tempToken, config.jwt.accessSecret, { algorithms: ['HS256'] });
+    } catch {
+      const err = new Error('Invalid or expired 2FA token');
+      err.code = 'INVALID_TOKEN';
+      err.statusCode = 401;
+      throw err;
+    }
+
+    if (decoded.purpose !== '2fa') {
+      const err = new Error('Invalid token');
+      err.code = 'INVALID_TOKEN';
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: decoded.userId } });
+    if (!user || !user.twoFactorEnabled || !user.twoFactorSecret) {
+      const err = new Error('Invalid token');
+      err.code = 'INVALID_TOKEN';
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const { authenticator } = require('otplib');
+    const isValid = authenticator.verify({ token: code, secret: user.twoFactorSecret });
+    if (!isValid) {
+      const err = new Error('Invalid TOTP code');
+      err.code = 'INVALID_CODE';
+      err.statusCode = 400;
+      throw err;
+    }
+
     const tokens = await this._generateTokens(user);
 
     return {

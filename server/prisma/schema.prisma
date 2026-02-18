@@ -8,19 +8,22 @@ datasource db {
 }
 
 model User {
-  id               String         @id @default(cuid())
-  email            String         @unique
-  passwordHash     String?
-  authProvider     AuthProvider    @default(LOCAL)
-  emailVerified    Boolean        @default(false)
-  verifyToken      String?        @unique
-  verifyTokenExp   DateTime?
-  resetToken       String?        @unique
-  resetTokenExp    DateTime?
-  tier             Tier           @default(FREE)
-  stripeCustomerId String?        @unique
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  id                String         @id @default(cuid())
+  email             String         @unique
+  passwordHash      String?
+  authProvider      AuthProvider    @default(LOCAL)
+  emailVerified     Boolean        @default(false)
+  verifyToken       String?        @unique
+  verifyTokenExp    DateTime?
+  resetToken        String?        @unique
+  resetTokenExp     DateTime?
+  twoFactorSecret   String?
+  twoFactorEnabled  Boolean        @default(false)
+  emailNotifications Boolean       @default(true)
+  tier              Tier           @default(FREE)
+  stripeCustomerId  String?        @unique
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
   scans         Scan[]
   subscription  Subscription?

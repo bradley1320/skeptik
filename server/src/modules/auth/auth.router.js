@@ -28,6 +28,7 @@ function createAuthRouter(prisma) {
   router.post('/register', authLimiter, controller.register);
   router.post('/login', authLimiter, controller.login);
   router.post('/google', authLimiter, controller.googleLogin);
+  router.post('/verify-2fa', authLimiter, controller.verify2FA);
   router.post('/refresh', authLimiter, controller.refresh);
   router.post('/logout', authenticate, controller.logout);
   router.get('/verify-email', controller.verifyEmail);

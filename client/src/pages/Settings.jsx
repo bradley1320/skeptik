@@ -1,7 +1,12 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { updateProfile, changePassword, deleteAccount } from '../services/users'
+import {
+  updateProfile, changePassword, deleteAccount,
+  setup2FA, verify2FASetup, disable2FA,
+  getSessions, revokeSession, revokeAllSessions,
+  updateNotificationPreferences,
+} from '../services/users'
 import { createPortalSession } from '../services/payments'
 
 export default function Settings() {
@@ -20,6 +25,21 @@ export default function Settings() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [isChangingPassword, setIsChangingPassword] = useState(false)
   const [passwordMessage, setPasswordMessage] = useState(null)
+
+  // 2FA state
+  const [twoFAStep, setTwoFAStep] = useState(null) // null | 'setup' | 'verify' | 'disable'
+  const [qrCode, setQrCode] = useState(null)
+  const [totpCode, setTotpCode] = useState('')
+  const [twoFAMessage, setTwoFAMessage] = useState(null)
+  const [twoFALoading, setTwoFALoading] = useState(false)
+
+  // Session state
+  const [sessions, setSessions] = useState(null)
+  const [sessionsLoading, setSessionsLoading] = useState(false)
+  const [sessionMessage, setSessionMessage] = useState(null)
+
+  // Notifications
+  const [notifLoading, setNotifLoading] = useState(false)
 
   const handleUpdateEmail = async (e) => {
     e.preventDefault()
@@ -107,6 +127,96 @@ export default function Settings() {
     }
   }
 
+  // 2FA handlers
+  const handleSetup2FA = async () => {
+    setTwoFALoading(true)
+    setTwoFAMessage(null)
+    try {
+      const data = await setup2FA()
+      setQrCode(data.qrCodeDataUrl)
+      setTwoFAStep('verify')
+    } catch (err) {
+      setTwoFAMessage({ type: 'error', text: err.message })
+    } finally {
+      setTwoFALoading(false)
+    }
+  }
+
+  const handleVerify2FA = async (e) => {
+    e.preventDefault()
+    setTwoFALoading(true)
+    setTwoFAMessage(null)
+    try {
+      await verify2FASetup(totpCode)
+      setUser({ ...user, twoFactorEnabled: true })
+      setTwoFAStep(null)
+      setQrCode(null)
+      setTotpCode('')
+      setTwoFAMessage({ type: 'success', text: '2FA enabled successfully!' })
+    } catch (err) {
+      setTwoFAMessage({ type: 'error', text: err.message || 'Invalid code' })
+    } finally {
+      setTwoFALoading(false)
+    }
+  }
+
+  const handleDisable2FA = async (e) => {
+    e.preventDefault()
+    setTwoFALoading(true)
+    setTwoFAMessage(null)
+    try {
+      await disable2FA(totpCode)
+      setUser({ ...user, twoFactorEnabled: false })
+      setTwoFAStep(null)
+      setTotpCode('')
+      setTwoFAMessage({ type: 'success', text: '2FA disabled.' })
+    } catch (err) {
+      setTwoFAMessage({ type: 'error', text: err.message || 'Invalid code' })
+    } finally {
+      setTwoFALoading(false)
+    }
+  }
+
+  // Session handlers
+  const loadSessions = async () => {
+    setSessionsLoading(true)
+    try {
+      const data = await getSessions()
+      setSessions(data)
+    } catch { /* ignore */ }
+    setSessionsLoading(false)
+  }
+
+  const handleRevokeSession = async (id) => {
+    try {
+      await revokeSession(id)
+      setSessions((prev) => prev.filter((s) => s.id !== id))
+      setSessionMessage({ type: 'success', text: 'Session revoked.' })
+    } catch (err) {
+      setSessionMessage({ type: 'error', text: err.message })
+    }
+  }
+
+  const handleRevokeAll = async () => {
+    try {
+      await revokeAllSessions()
+      setSessions((prev) => prev.filter((s) => s.isCurrent))
+      setSessionMessage({ type: 'success', text: 'All other sessions revoked.' })
+    } catch (err) {
+      setSessionMessage({ type: 'error', text: err.message })
+    }
+  }
+
+  // Notifications
+  const handleToggleNotifications = async () => {
+    setNotifLoading(true)
+    try {
+      const updated = await updateNotificationPreferences(!user?.emailNotifications)
+      setUser(updated)
+    } catch { /* ignore */ }
+    setNotifLoading(false)
+  }
+
   const memberSince = user?.createdAt
     ? new Date(user.createdAt).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -125,6 +235,9 @@ export default function Settings() {
           <h2 className="text-lg font-semibold mb-4">Profile</h2>
           <p className="text-sm text-slate-400 mb-4">
             Current email: <span className="text-slate-200">{user?.email}</span>
+            {user?.authProvider === 'GOOGLE' && (
+              <span className="ml-2 text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded">Google</span>
+            )}
           </p>
 
           <form onSubmit={handleUpdateEmail} className="space-y-3">
@@ -165,7 +278,7 @@ export default function Settings() {
           </form>
         </div>
 
-        {/* Change Password Section — hidden for Google OAuth users */}
+        {/* Change Password — hidden for Google OAuth users */}
         {user?.authProvider !== 'GOOGLE' && (
           <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
             <h2 className="text-lg font-semibold mb-4">Change Password</h2>
@@ -238,6 +351,216 @@ export default function Settings() {
             </form>
           </div>
         )}
+
+        {/* Two-Factor Authentication — hidden for Google users */}
+        {user?.authProvider !== 'GOOGLE' && (
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <h2 className="text-lg font-semibold mb-4">Two-Factor Authentication</h2>
+
+            {twoFAMessage && (
+              <div
+                className={`mb-4 text-sm rounded-lg p-3 ${
+                  twoFAMessage.type === 'success'
+                    ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+                    : 'bg-red-500/10 border border-red-500/30 text-red-400'
+                }`}
+              >
+                {twoFAMessage.text}
+              </div>
+            )}
+
+            {!twoFAStep && !user?.twoFactorEnabled && (
+              <div>
+                <p className="text-sm text-slate-400 mb-4">
+                  Add an extra layer of security with a TOTP authenticator app.
+                </p>
+                <button
+                  onClick={handleSetup2FA}
+                  disabled={twoFALoading}
+                  className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                >
+                  {twoFALoading ? 'Setting up...' : 'Enable 2FA'}
+                </button>
+              </div>
+            )}
+
+            {twoFAStep === 'verify' && qrCode && (
+              <div className="space-y-4">
+                <p className="text-sm text-slate-400">
+                  Scan this QR code with your authenticator app, then enter the 6-digit code.
+                </p>
+                <div className="flex justify-center">
+                  <img src={qrCode} alt="2FA QR Code" className="rounded-lg" width={200} height={200} />
+                </div>
+                <form onSubmit={handleVerify2FA} className="space-y-3">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white text-center text-xl tracking-[0.3em] font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    placeholder="000000"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      disabled={twoFALoading || totpCode.length !== 6}
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                    >
+                      {twoFALoading ? 'Verifying...' : 'Verify & Enable'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setTwoFAStep(null); setQrCode(null); setTotpCode('') }}
+                      className="bg-slate-700 hover:bg-slate-600 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {!twoFAStep && user?.twoFactorEnabled && (
+              <div>
+                <div className="flex items-center gap-2 mb-4">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="text-sm text-emerald-400">2FA is enabled</span>
+                </div>
+                {twoFAStep !== 'disable' && (
+                  <button
+                    onClick={() => setTwoFAStep('disable')}
+                    className="border border-red-500/50 text-red-400 hover:bg-red-500/10 font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                  >
+                    Disable 2FA
+                  </button>
+                )}
+              </div>
+            )}
+
+            {twoFAStep === 'disable' && (
+              <form onSubmit={handleDisable2FA} className="space-y-3">
+                <p className="text-sm text-slate-400">Enter your current TOTP code to disable 2FA.</p>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white text-center text-xl tracking-[0.3em] font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="000000"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={twoFALoading || totpCode.length !== 6}
+                    className="flex-1 bg-red-600 hover:bg-red-500 disabled:bg-red-600/50 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                  >
+                    {twoFALoading ? 'Disabling...' : 'Disable 2FA'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setTwoFAStep(null); setTotpCode('') }}
+                    className="bg-slate-700 hover:bg-slate-600 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+
+        {/* Active Sessions */}
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold">Active Sessions</h2>
+            {!sessions && (
+              <button
+                onClick={loadSessions}
+                disabled={sessionsLoading}
+                className="text-sm text-emerald-400 hover:text-emerald-300 transition-colors"
+              >
+                {sessionsLoading ? 'Loading...' : 'View Sessions'}
+              </button>
+            )}
+          </div>
+
+          {sessionMessage && (
+            <div
+              className={`mb-4 text-sm rounded-lg p-3 ${
+                sessionMessage.type === 'success'
+                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+                  : 'bg-red-500/10 border border-red-500/30 text-red-400'
+              }`}
+            >
+              {sessionMessage.text}
+            </div>
+          )}
+
+          {sessions && (
+            <div className="space-y-3">
+              {sessions.map((session) => (
+                <div
+                  key={session.id}
+                  className="flex items-center justify-between bg-slate-700/50 rounded-lg p-3"
+                >
+                  <div>
+                    <p className="text-sm text-slate-200">
+                      {session.isCurrent && (
+                        <span className="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded mr-2">
+                          Current
+                        </span>
+                      )}
+                      Created {new Date(session.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  {!session.isCurrent && (
+                    <button
+                      onClick={() => handleRevokeSession(session.id)}
+                      className="text-xs text-red-400 hover:text-red-300 transition-colors"
+                    >
+                      Revoke
+                    </button>
+                  )}
+                </div>
+              ))}
+              {sessions.length > 1 && (
+                <button
+                  onClick={handleRevokeAll}
+                  className="text-sm text-red-400 hover:text-red-300 transition-colors"
+                >
+                  Logout all other devices
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Notification Preferences */}
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
+          <h2 className="text-lg font-semibold mb-4">Notifications</h2>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-300">Email notifications</p>
+              <p className="text-xs text-slate-500 mt-0.5">Receive alerts for scam verdicts and subscription changes</p>
+            </div>
+            <button
+              onClick={handleToggleNotifications}
+              disabled={notifLoading}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                user?.emailNotifications ? 'bg-emerald-600' : 'bg-slate-600'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                  user?.emailNotifications ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
 
         {/* Account Info Section */}
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">

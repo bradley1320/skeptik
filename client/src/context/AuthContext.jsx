@@ -43,6 +43,9 @@ export function AuthProvider({ children }) {
 
   const handleLogin = async (email, password) => {
     const data = await authService.login(email, password)
+    if (data.requires2FA) {
+      return data // Don't set user/token yet — needs 2FA verification
+    }
     setUser(data.user)
     setAccessToken(data.accessToken)
     setError(null)

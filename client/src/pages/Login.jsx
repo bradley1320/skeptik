@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { verify2FA } from '../services/auth'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
@@ -8,11 +9,12 @@ const ERROR_MESSAGES = {
   INVALID_CREDENTIALS: 'Invalid email or password.',
   GOOGLE_ACCOUNT: 'This account uses Google sign-in. Please use the Google button to log in.',
   EMAIL_EXISTS_LOCAL: 'An account with this email already exists. Please log in with your password.',
+  INVALID_CODE: 'Invalid verification code. Please try again.',
   UNKNOWN_ERROR: 'Something went wrong. Please try again.',
 }
 
 export default function Login() {
-  const { login, googleLogin, user, isLoading: authLoading } = useAuth()
+  const { login, googleLogin, user, isLoading: authLoading, setUser } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,13 +22,10 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false)
   const googleBtnRef = useRef(null)
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
-      </div>
-    )
-  }
+  // 2FA state
+  const [needs2FA, setNeeds2FA] = useState(false)
+  const [tempToken, setTempToken] = useState(null)
+  const [totpCode, setTotpCode] = useState('')
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || user) return
@@ -65,6 +64,14 @@ export default function Login() {
     }
   }
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+      </div>
+    )
+  }
+
   if (user) return <Navigate to="/dashboard" replace />
 
   const handleSubmit = async (e) => {
@@ -72,7 +79,27 @@ export default function Login() {
     setError('')
     setIsLoading(true)
     try {
-      await login(email, password)
+      const result = await login(email, password)
+      if (result.requires2FA) {
+        setNeeds2FA(true)
+        setTempToken(result.tempToken)
+      } else {
+        navigate('/dashboard')
+      }
+    } catch (err) {
+      setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handle2FASubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setIsLoading(true)
+    try {
+      const result = await verify2FA(tempToken, totpCode)
+      setUser(result.user)
       navigate('/dashboard')
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
@@ -92,7 +119,9 @@ export default function Login() {
         </div>
 
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-8">
-          <h1 className="text-2xl font-bold text-white mb-6 text-center">Log In</h1>
+          <h1 className="text-2xl font-bold text-white mb-6 text-center">
+            {needs2FA ? 'Two-Factor Authentication' : 'Log In'}
+          </h1>
 
           {error && (
             <div className="mb-4 bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm text-center">
@@ -100,72 +129,113 @@ export default function Login() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-300 mb-1">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                placeholder="you@example.com"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-300 mb-1">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                placeholder="Your password"
-              />
-            </div>
-
-            <div className="flex justify-end">
-              <Link to="/forgot-password" className="text-sm text-emerald-400 hover:text-emerald-300">
-                Forgot password?
-              </Link>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors"
-            >
-              {isLoading ? 'Logging in...' : 'Log In'}
-            </button>
-          </form>
-
-          {GOOGLE_CLIENT_ID && (
-            <>
-              <div className="relative my-6">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-600" />
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="bg-slate-800 px-3 text-slate-400">or</span>
-                </div>
+          {needs2FA ? (
+            <form onSubmit={handle2FASubmit} className="space-y-4">
+              <p className="text-slate-400 text-sm text-center mb-2">
+                Enter the 6-digit code from your authenticator app.
+              </p>
+              <div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-3 text-white text-center text-2xl tracking-[0.5em] font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  placeholder="000000"
+                  autoFocus
+                />
               </div>
-              <div ref={googleBtnRef} className="flex justify-center" />
+
+              <button
+                type="submit"
+                disabled={isLoading || totpCode.length !== 6}
+                className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors"
+              >
+                {isLoading ? 'Verifying...' : 'Verify'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setNeeds2FA(false); setTempToken(null); setTotpCode(''); setError('') }}
+                className="w-full text-slate-400 hover:text-slate-300 text-sm transition-colors"
+              >
+                Back to login
+              </button>
+            </form>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label htmlFor="email" className="block text-sm font-medium text-slate-300 mb-1">
+                    Email
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                    placeholder="you@example.com"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="password" className="block text-sm font-medium text-slate-300 mb-1">
+                    Password
+                  </label>
+                  <input
+                    id="password"
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                    placeholder="Your password"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <Link to="/forgot-password" className="text-sm text-emerald-400 hover:text-emerald-300">
+                    Forgot password?
+                  </Link>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors"
+                >
+                  {isLoading ? 'Logging in...' : 'Log In'}
+                </button>
+              </form>
+
+              {GOOGLE_CLIENT_ID && (
+                <>
+                  <div className="relative my-6">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-slate-600" />
+                    </div>
+                    <div className="relative flex justify-center text-sm">
+                      <span className="bg-slate-800 px-3 text-slate-400">or</span>
+                    </div>
+                  </div>
+                  <div ref={googleBtnRef} className="flex justify-center" />
+                </>
+              )}
             </>
           )}
 
-          <p className="mt-6 text-center text-sm text-slate-400">
-            Don't have an account?{' '}
-            <Link to="/signup" className="text-emerald-400 hover:text-emerald-300 font-medium">
-              Sign up
-            </Link>
-          </p>
+          {!needs2FA && (
+            <p className="mt-6 text-center text-sm text-slate-400">
+              Don't have an account?{' '}
+              <Link to="/signup" className="text-emerald-400 hover:text-emerald-300 font-medium">
+                Sign up
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

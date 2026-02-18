@@ -116,4 +116,106 @@ async function getUsage(req, res, next) {
   }
 }
 
-module.exports = { getProfile, updateProfile, deleteAccount, changePassword, getUsage };
+async function setup2FA(req, res, next) {
+  try {
+    const service = getService(req.app.get('prisma'));
+    const result = await service.setup2FA(req.user.userId);
+    return success(res, result);
+  } catch (err) {
+    if (err.code === 'ALREADY_ENABLED' || err.code === 'GOOGLE_ACCOUNT') {
+      return error(res, err.code, err.message, err.statusCode);
+    }
+    next(err);
+  }
+}
+
+async function verify2FASetup(req, res, next) {
+  try {
+    const { code } = req.body;
+    if (!code) {
+      return error(res, 'VALIDATION_ERROR', 'TOTP code is required');
+    }
+    const service = getService(req.app.get('prisma'));
+    const result = await service.verify2FASetup(req.user.userId, code);
+    return success(res, result);
+  } catch (err) {
+    if (err.code === 'INVALID_CODE' || err.code === 'NOT_SETUP') {
+      return error(res, err.code, err.message, err.statusCode);
+    }
+    next(err);
+  }
+}
+
+async function disable2FA(req, res, next) {
+  try {
+    const { code } = req.body;
+    if (!code) {
+      return error(res, 'VALIDATION_ERROR', 'TOTP code is required');
+    }
+    const service = getService(req.app.get('prisma'));
+    await service.disable2FA(req.user.userId, code);
+    return success(res, { message: '2FA disabled successfully' });
+  } catch (err) {
+    if (err.code === 'INVALID_CODE' || err.code === 'NOT_ENABLED') {
+      return error(res, err.code, err.message, err.statusCode);
+    }
+    next(err);
+  }
+}
+
+async function getSessions(req, res, next) {
+  try {
+    const service = getService(req.app.get('prisma'));
+    const currentToken = req.cookies?.refreshToken;
+    const sessions = await service.getSessions(req.user.userId, currentToken);
+    return success(res, sessions);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function revokeSession(req, res, next) {
+  try {
+    const { id } = req.params;
+    const service = getService(req.app.get('prisma'));
+    await service.revokeSession(req.user.userId, id);
+    return success(res, { message: 'Session revoked' });
+  } catch (err) {
+    if (err.code === 'NOT_FOUND') {
+      return error(res, err.code, err.message, err.statusCode);
+    }
+    next(err);
+  }
+}
+
+async function revokeAllSessions(req, res, next) {
+  try {
+    const service = getService(req.app.get('prisma'));
+    const currentToken = req.cookies?.refreshToken;
+    const count = await service.revokeAllSessions(req.user.userId, currentToken);
+    return success(res, { message: `Revoked ${count} session(s)` });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function updateNotificationPreferences(req, res, next) {
+  try {
+    const { emailNotifications } = req.body;
+    if (typeof emailNotifications !== 'boolean') {
+      return error(res, 'VALIDATION_ERROR', 'emailNotifications must be a boolean');
+    }
+    const service = getService(req.app.get('prisma'));
+    const user = await service.updateNotificationPreferences(req.user.userId, emailNotifications);
+    return success(res, user);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = {
+  getProfile, updateProfile, deleteAccount, changePassword, getUsage,
+  setup2FA, verify2FASetup, disable2FA,
+  getSessions, revokeSession, revokeAllSessions,
+  updateNotificationPreferences,
+};

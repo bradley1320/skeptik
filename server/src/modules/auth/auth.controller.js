@@ -62,6 +62,10 @@ function makeController(authService) {
 
       const result = await authService.login(email, password);
 
+      if (result.requires2FA) {
+        return success(res, { requires2FA: true, tempToken: result.tempToken });
+      }
+
       res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
       return success(res, { user: result.user, accessToken: result.accessToken });
     } catch (err) {
@@ -203,7 +207,27 @@ function makeController(authService) {
     }
   }
 
-  return { register, login, googleLogin, refresh, logout, verifyEmail, resendVerification, forgotPassword, resetPassword };
+  async function verify2FA(req, res, next) {
+    try {
+      const { tempToken, code } = req.body;
+
+      if (!tempToken || !code) {
+        return error(res, 'VALIDATION_ERROR', 'Token and code are required', 400);
+      }
+
+      const result = await authService.verify2FA(tempToken, code);
+
+      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      return success(res, { user: result.user, accessToken: result.accessToken });
+    } catch (err) {
+      if (err.code === 'INVALID_TOKEN' || err.code === 'INVALID_CODE') {
+        return error(res, err.code, err.message, err.statusCode);
+      }
+      next(err);
+    }
+  }
+
+  return { register, login, googleLogin, verify2FA, refresh, logout, verifyEmail, resendVerification, forgotPassword, resetPassword };
 }
 
 module.exports = makeController;
