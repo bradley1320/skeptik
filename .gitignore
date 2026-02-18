@@ -32,3 +32,6 @@ coverage/
 
 # Claude
 .claude/
+
+.vercel
+.env*.local
