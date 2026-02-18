@@ -165,6 +165,12 @@ function ScanResult({ result }) {
           {metadata.flagsFound != null && ` \u2022 ${metadata.flagsFound} flags found`}
         </p>
       )}
+
+      {/* Advisory disclaimer */}
+      <p className="text-center text-xs text-slate-500 leading-relaxed">
+        This analysis is for educational purposes only and is not a guarantee.
+        Always use your own judgment before applying to or accepting any job offer.
+      </p>
     </div>
   )
 }

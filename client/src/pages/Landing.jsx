@@ -57,6 +57,10 @@ const FAQ_ITEMS = [
     q: 'How accurate is the analysis?',
     a: 'Skeptik uses pattern-based heuristics that catch the vast majority of common job scams. No tool is 100% accurate — always use your judgment alongside the analysis.',
   },
+  {
+    q: 'Should I trust the results completely?',
+    a: 'Skeptik is an educational and advisory tool — not a guarantee. The trust scores and verdicts are designed to help you spot potential red flags, but you should always be the final decision-maker. We recommend independently verifying any job opportunity before sharing personal information or accepting offers.',
+  },
 ]
 
 function FAQItem({ item }) {
@@ -360,8 +364,19 @@ function Landing() {
 
       {/* Footer */}
       <footer className="py-10 border-t border-slate-700/50">
-        <div className="max-w-6xl mx-auto px-4 text-center text-slate-500 text-sm">
-          &copy; 2026 Skeptik. Protect yourself from job scams.
+        <div className="max-w-6xl mx-auto px-4 text-center text-slate-500 text-sm space-y-3">
+          <div className="flex items-center justify-center gap-4">
+            <Link to="/privacy" className="hover:text-slate-300 transition-colors">Privacy Policy</Link>
+            <span>&middot;</span>
+            <Link to="/terms" className="hover:text-slate-300 transition-colors">Terms of Service</Link>
+            <span>&middot;</span>
+            <Link to="/pricing" className="hover:text-slate-300 transition-colors">Pricing</Link>
+          </div>
+          <p>
+            Skeptik is an educational tool and does not guarantee the legitimacy of any job posting.
+            Always use your own judgment.
+          </p>
+          <p>&copy; 2026 Skeptik. Protect yourself from job scams.</p>
         </div>
       </footer>
     </div>
