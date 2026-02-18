@@ -54,10 +54,13 @@ const scansRouter = require('./modules/scanner/scans.router');
 const usersRouter = require('./modules/users/users.router');
 const paymentsRouter = require('./modules/payments/payments.router');
 
+const { getSharedScan } = require('./modules/scanner/scanner.controller');
+
 app.use('/api/scan', scanRouter);
 app.use('/api/scans', scansRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/payments', paymentsRouter);
+app.get('/api/shared/:token', getSharedScan);
 
 // Global error handler
 app.use(errorHandler);

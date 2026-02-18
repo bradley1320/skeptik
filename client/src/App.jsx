@@ -11,6 +11,7 @@ import VerifyEmail from './pages/VerifyEmail'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import ProtectedRoute from './components/ProtectedRoute'
+import SharedScan from './pages/SharedScan'
 import NotFound from './pages/NotFound'
 
 function App() {
@@ -28,6 +29,7 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/shared/:token" element={<SharedScan />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Layout>

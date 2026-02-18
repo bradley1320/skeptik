@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { HiOutlineSearch, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX } from 'react-icons/hi'
-import { getScanHistory } from '../services/scanner'
+import { HiOutlineSearch, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX, HiOutlineShare, HiOutlineClipboardCheck } from 'react-icons/hi'
+import { getScanHistory, shareScan, unshareScan } from '../services/scanner'
 import { useAuth } from '../hooks/useAuth'
 import ScanResult from '../components/ScanResult'
 
@@ -59,50 +59,76 @@ function SkeletonCard() {
   )
 }
 
-function ScanCard({ scan, isExpanded, onToggle }) {
+function ScanCard({ scan, isExpanded, onToggle, onShare }) {
   const verdictConfig = VERDICT_CONFIG[scan.verdict] || VERDICT_CONFIG.inconclusive
   const scoreColor = getScoreColorClass(scan.trustScore)
   const inputText = scan.inputText || scan.inputUrl || ''
   const truncated = inputText.length > 100 ? inputText.slice(0, 100) + '...' : inputText
   const flagsCount = scan.metadata?.flagsFound ?? scan.flags?.length ?? 0
+  const [copied, setCopied] = useState(false)
+
+  async function handleShare(e) {
+    e.stopPropagation()
+    const shareToken = await onShare(scan.id, scan.shareToken)
+    if (shareToken) {
+      const url = `${window.location.origin}/shared/${shareToken}`
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }
+  }
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={onToggle}
-        className={`w-full text-left bg-slate-800 border rounded-xl p-4 transition-colors cursor-pointer ${
+      <div
+        className={`bg-slate-800 border rounded-xl p-4 transition-colors ${
           isExpanded ? 'border-slate-600' : 'border-slate-700 hover:border-slate-600'
         }`}
       >
-        <div className="flex items-center gap-4">
-          {/* Score */}
-          <div className={`text-3xl font-bold ${scoreColor} w-14 text-center shrink-0`}>
-            {scan.trustScore}
-          </div>
+        <button
+          type="button"
+          onClick={onToggle}
+          className="w-full text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-4">
+            {/* Score */}
+            <div className={`text-3xl font-bold ${scoreColor} w-14 text-center shrink-0`}>
+              {scan.trustScore}
+            </div>
 
-          {/* Middle: text, verdict, flags */}
-          <div className="flex-1 min-w-0">
-            <p className="text-slate-300 text-sm truncate">{truncated || 'No input text'}</p>
-            <div className="flex items-center gap-2 mt-1.5">
-              <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${verdictConfig.badgeClass}`}>
-                {verdictConfig.label}
-              </span>
-              <span className="text-slate-500 text-xs">
-                {flagsCount} flag{flagsCount !== 1 ? 's' : ''}
+            {/* Middle: text, verdict, flags */}
+            <div className="flex-1 min-w-0">
+              <p className="text-slate-300 text-sm truncate">{truncated || 'No input text'}</p>
+              <div className="flex items-center gap-2 mt-1.5">
+                <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${verdictConfig.badgeClass}`}>
+                  {verdictConfig.label}
+                </span>
+                <span className="text-slate-500 text-xs">
+                  {flagsCount} flag{flagsCount !== 1 ? 's' : ''}
+                </span>
+              </div>
+            </div>
+
+            {/* Right: date, type */}
+            <div className="text-right shrink-0 space-y-1">
+              <p className="text-slate-400 text-xs">{formatDate(scan.createdAt)}</p>
+              <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-slate-700 text-slate-300 uppercase">
+                {scan.inputType || 'text'}
               </span>
             </div>
           </div>
-
-          {/* Right: date, type */}
-          <div className="text-right shrink-0 space-y-1">
-            <p className="text-slate-400 text-xs">{formatDate(scan.createdAt)}</p>
-            <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-slate-700 text-slate-300 uppercase">
-              {scan.inputType || 'text'}
-            </span>
-          </div>
+        </button>
+        <div className="flex justify-end mt-2">
+          <button
+            onClick={handleShare}
+            className="flex items-center gap-1 text-xs text-slate-400 hover:text-emerald-400 transition-colors"
+            title={copied ? 'Link copied!' : 'Copy share link'}
+          >
+            {copied ? <HiOutlineClipboardCheck className="w-4 h-4" /> : <HiOutlineShare className="w-4 h-4" />}
+            {copied ? 'Copied!' : 'Share'}
+          </button>
         </div>
-      </button>
+      </div>
 
       {/* Expanded detail */}
       {isExpanded && (
@@ -176,6 +202,17 @@ export default function Dashboard() {
   function goToPage(page) {
     setPagination((prev) => ({ ...prev, page }))
     setExpandedId(null)
+  }
+
+  async function handleShare(scanId, existingToken) {
+    if (existingToken) return existingToken
+    try {
+      const data = await shareScan(scanId)
+      setScans((prev) => prev.map((s) => s.id === scanId ? { ...s, shareToken: data.shareToken } : s))
+      return data.shareToken
+    } catch {
+      return null
+    }
   }
 
   const hasFilters = search || verdictFilter
@@ -298,6 +335,7 @@ export default function Dashboard() {
                 scan={scan}
                 isExpanded={expandedId === scan.id}
                 onToggle={() => toggleExpand(scan.id)}
+                onShare={handleShare}
               />
             ))}
           </div>

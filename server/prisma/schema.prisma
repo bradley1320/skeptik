@@ -50,6 +50,7 @@ model Scan {
   verdict    Verdict
   flags      Json
   metadata   Json
+  shareToken String?   @unique
   createdAt  DateTime  @default(now())
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)

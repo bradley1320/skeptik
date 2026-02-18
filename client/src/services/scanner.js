@@ -23,3 +23,18 @@ export async function getScanById(id) {
   const response = await api.get(`/scans/${id}`)
   return response.data
 }
+
+export async function shareScan(id) {
+  const response = await api.post(`/scans/${id}/share`)
+  return response.data
+}
+
+export async function unshareScan(id) {
+  const response = await api.delete(`/scans/${id}/share`)
+  return response.data
+}
+
+export async function getSharedScan(token) {
+  const response = await api.get(`/shared/${token}`)
+  return response.data
+}

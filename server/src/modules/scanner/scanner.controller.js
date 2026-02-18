@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { success, error } = require('../../utils/responses');
 const { sanitizeText } = require('../../utils/sanitize');
 const { ScannerService } = require('./scanner.service');
@@ -207,4 +208,83 @@ async function getScanById(req, res, next) {
   }
 }
 
-module.exports = { scanAnonymous, scanPro, getScanHistory, getScanById };
+async function shareScan(req, res, next) {
+  try {
+    const { id } = req.params;
+    const prisma = req.app.get('prisma');
+
+    const scan = await prisma.scan.findUnique({ where: { id } });
+
+    if (!scan || scan.userId !== req.user.userId) {
+      return error(res, 'NOT_FOUND', 'Scan not found', 404);
+    }
+
+    if (scan.shareToken) {
+      return success(res, { shareToken: scan.shareToken });
+    }
+
+    const shareToken = crypto.randomBytes(16).toString('hex');
+
+    await prisma.scan.update({
+      where: { id },
+      data: { shareToken },
+    });
+
+    return success(res, { shareToken });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function unshareScan(req, res, next) {
+  try {
+    const { id } = req.params;
+    const prisma = req.app.get('prisma');
+
+    const scan = await prisma.scan.findUnique({ where: { id } });
+
+    if (!scan || scan.userId !== req.user.userId) {
+      return error(res, 'NOT_FOUND', 'Scan not found', 404);
+    }
+
+    await prisma.scan.update({
+      where: { id },
+      data: { shareToken: null },
+    });
+
+    return success(res, { message: 'Scan unshared' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getSharedScan(req, res, next) {
+  try {
+    const { token } = req.params;
+    const prisma = req.app.get('prisma');
+
+    const scan = await prisma.scan.findUnique({
+      where: { shareToken: token },
+      select: {
+        id: true,
+        inputType: true,
+        inputUrl: true,
+        trustScore: true,
+        verdict: true,
+        flags: true,
+        metadata: true,
+        createdAt: true,
+      },
+    });
+
+    if (!scan) {
+      return error(res, 'NOT_FOUND', 'Shared scan not found', 404);
+    }
+
+    return success(res, scan);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { scanAnonymous, scanPro, getScanHistory, getScanById, shareScan, unshareScan, getSharedScan };
