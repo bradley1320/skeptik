@@ -10,6 +10,11 @@ export async function updateProfile(data) {
   return response.data
 }
 
+export async function changePassword(currentPassword, newPassword) {
+  const response = await api.post('/users/me/password', { currentPassword, newPassword })
+  return response.data
+}
+
 export async function deleteAccount() {
   const response = await api.delete('/users/me')
   return response.data

@@ -67,4 +67,36 @@ async function deleteAccount(req, res, next) {
   }
 }
 
-module.exports = { getProfile, updateProfile, deleteAccount };
+async function changePassword(req, res, next) {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return error(res, 'VALIDATION_ERROR', 'Current password and new password are required');
+    }
+
+    if (newPassword.length < 8) {
+      return error(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters');
+    }
+
+    if (!/\d/.test(newPassword)) {
+      return error(res, 'VALIDATION_ERROR', 'Password must contain at least one number');
+    }
+
+    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword)) {
+      return error(res, 'VALIDATION_ERROR', 'Password must contain at least one special character');
+    }
+
+    const service = getService(req.app.get('prisma'));
+    await service.changePassword(req.user.userId, currentPassword, newPassword);
+
+    return success(res, { message: 'Password changed successfully.' });
+  } catch (err) {
+    if (err.code === 'NOT_FOUND' || err.code === 'INCORRECT_PASSWORD') {
+      return error(res, err.code, err.message, err.statusCode);
+    }
+    next(err);
+  }
+}
+
+module.exports = { getProfile, updateProfile, deleteAccount, changePassword };

@@ -12,8 +12,10 @@ jest.mock('@prisma/client', () => ({
 
 jest.mock('bcrypt', () => ({
   hash: jest.fn().mockResolvedValue('$2b$12$hashedpassword'),
-  compare: jest.fn(),
+  compare: jest.fn().mockResolvedValue(false),
 }));
+
+const bcrypt = require('bcrypt');
 
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -91,6 +93,82 @@ describe('PATCH /api/users/me', () => {
     const res = await request(app)
       .patch('/api/users/me')
       .send({ email: 'updated@test.com' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('UNAUTHORIZED');
+  });
+});
+
+describe('POST /api/users/me/password', () => {
+  test('changes password successfully (200)', async () => {
+    const token = makeToken();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id',
+      passwordHash: '$2b$12$existinghash',
+    });
+    bcrypt.compare.mockResolvedValue(true);
+    mockPrisma.user.update.mockResolvedValue({});
+    mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 2 });
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'OldPass1!', newPassword: 'NewPass1!' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Password changed successfully.');
+    expect(bcrypt.compare).toHaveBeenCalledWith('OldPass1!', '$2b$12$existinghash');
+    expect(bcrypt.hash).toHaveBeenCalledWith('NewPass1!', 12);
+    expect(mockPrisma.refreshToken.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'test-user-id' },
+    });
+  });
+
+  test('returns 403 for wrong current password', async () => {
+    const token = makeToken();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id',
+      passwordHash: '$2b$12$existinghash',
+    });
+    bcrypt.compare.mockResolvedValue(false);
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'WrongPass1!', newPassword: 'NewPass1!' });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('INCORRECT_PASSWORD');
+  });
+
+  test('returns 400 for weak new password', async () => {
+    const token = makeToken();
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'OldPass1!', newPassword: 'short' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+  });
+
+  test('returns 400 for missing fields', async () => {
+    const token = makeToken();
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+  });
+
+  test('returns 401 without auth', async () => {
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .send({ currentPassword: 'OldPass1!', newPassword: 'NewPass1!' });
 
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('UNAUTHORIZED');

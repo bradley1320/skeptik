@@ -4,6 +4,7 @@ const controller = require('./users.controller');
 
 router.get('/me', authenticate, controller.getProfile);
 router.patch('/me', authenticate, controller.updateProfile);
+router.post('/me/password', authenticate, controller.changePassword);
 router.delete('/me', authenticate, controller.deleteAccount);
 
 module.exports = router;
