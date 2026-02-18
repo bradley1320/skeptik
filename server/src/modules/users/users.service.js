@@ -1,13 +1,25 @@
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
-const { authenticator } = require('otplib');
+const { TOTP, Secret } = require('otpauth');
 const QRCode = require('qrcode');
 const { sendVerificationEmail } = require('../../services/email');
 
 const SALT_ROUNDS = 12;
 
+function createTOTP(secret, email) {
+  return new TOTP({
+    issuer: 'Skeptik',
+    label: email || '',
+    algorithm: 'SHA1',
+    digits: 6,
+    period: 30,
+    secret: Secret.fromBase32(secret),
+  });
+}
+
 function timingSafeVerifyTOTP(code, secret) {
-  const expected = authenticator.generate(secret);
+  const totp = createTOTP(secret);
+  const expected = totp.generate();
   const codeBuffer = Buffer.from(code.padEnd(expected.length));
   const expectedBuffer = Buffer.from(expected);
   return codeBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(codeBuffer, expectedBuffer);
@@ -157,15 +169,16 @@ class UsersService {
     if (user.authProvider === 'GOOGLE') throw Object.assign(new Error('2FA is not available for Google accounts'), { code: 'GOOGLE_ACCOUNT', statusCode: 400 });
     if (user.twoFactorEnabled) throw Object.assign(new Error('2FA is already enabled'), { code: 'ALREADY_ENABLED', statusCode: 400 });
 
-    const secret = authenticator.generateSecret();
+    const secret = new Secret();
+    const secretBase32 = secret.base32;
 
     // Store pending secret temporarily — NOT persisted as the real secret until verified
-    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorSecret: secret, twoFactorEnabled: false } });
+    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorSecret: secretBase32, twoFactorEnabled: false } });
 
-    const otpauth = authenticator.keyuri(user.email, 'Skeptik', secret);
-    const qrCodeDataUrl = await QRCode.toDataURL(otpauth);
+    const totp = createTOTP(secretBase32, user.email);
+    const qrCodeDataUrl = await QRCode.toDataURL(totp.toString());
 
-    return { secret, qrCodeDataUrl };
+    return { secret: secretBase32, qrCodeDataUrl };
   }
 
   async verify2FASetup(userId, code) {

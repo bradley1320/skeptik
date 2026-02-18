@@ -128,9 +128,16 @@ class AuthService {
       throw err;
     }
 
-    const { authenticator } = require('otplib');
+    const { TOTP, Secret } = require('otpauth');
     // Generate expected token and use timing-safe comparison
-    const expected = authenticator.generate(user.twoFactorSecret);
+    const totp = new TOTP({
+      issuer: 'Skeptik',
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
+      secret: Secret.fromBase32(user.twoFactorSecret),
+    });
+    const expected = totp.generate();
     const codeBuffer = Buffer.from(code.padEnd(expected.length));
     const expectedBuffer = Buffer.from(expected);
     const isValid = codeBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(codeBuffer, expectedBuffer);
