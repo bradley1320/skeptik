@@ -14,6 +14,7 @@ class UsersService {
         id: true,
         email: true,
         emailVerified: true,
+        authProvider: true,
         tier: true,
         stripeCustomerId: true,
         createdAt: true,
@@ -37,6 +38,7 @@ class UsersService {
         id: true,
         email: true,
         emailVerified: true,
+        authProvider: true,
         tier: true,
         stripeCustomerId: true,
         createdAt: true,
@@ -65,6 +67,13 @@ class UsersService {
       const err = new Error('User not found');
       err.code = 'NOT_FOUND';
       err.statusCode = 404;
+      throw err;
+    }
+
+    if (user.authProvider === 'GOOGLE') {
+      const err = new Error('Password cannot be changed for Google accounts');
+      err.code = 'GOOGLE_ACCOUNT';
+      err.statusCode = 400;
       throw err;
     }
 

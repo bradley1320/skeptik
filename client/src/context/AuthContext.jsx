@@ -57,6 +57,14 @@ export function AuthProvider({ children }) {
     return data
   }
 
+  const handleGoogleLogin = async (credential) => {
+    const data = await authService.googleLogin(credential)
+    setUser(data.user)
+    setAccessToken(data.accessToken)
+    setError(null)
+    return data
+  }
+
   const handleLogout = async () => {
     try {
       await authService.logout()
@@ -73,6 +81,7 @@ export function AuthProvider({ children }) {
     isLoading,
     error,
     login: handleLogin,
+    googleLogin: handleGoogleLogin,
     register: handleRegister,
     logout: handleLogout,
     setUser,

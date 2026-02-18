@@ -65,7 +65,7 @@ function makeController(authService) {
       res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
       return success(res, { user: result.user, accessToken: result.accessToken });
     } catch (err) {
-      if (err.code === 'INVALID_CREDENTIALS') {
+      if (err.code === 'INVALID_CREDENTIALS' || err.code === 'GOOGLE_ACCOUNT') {
         return error(res, err.code, err.message, err.statusCode);
       }
       next(err);
@@ -183,7 +183,27 @@ function makeController(authService) {
     }
   }
 
-  return { register, login, refresh, logout, verifyEmail, resendVerification, forgotPassword, resetPassword };
+  async function googleLogin(req, res, next) {
+    try {
+      const { credential } = req.body;
+
+      if (!credential) {
+        return error(res, 'VALIDATION_ERROR', 'Google credential is required', 400);
+      }
+
+      const result = await authService.googleLogin(credential);
+
+      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      return success(res, { user: result.user, accessToken: result.accessToken });
+    } catch (err) {
+      if (['INVALID_GOOGLE_TOKEN', 'EMAIL_EXISTS_LOCAL', 'GOOGLE_NOT_CONFIGURED', 'GOOGLE_ACCOUNT'].includes(err.code)) {
+        return error(res, err.code, err.message, err.statusCode);
+      }
+      next(err);
+    }
+  }
+
+  return { register, login, googleLogin, refresh, logout, verifyEmail, resendVerification, forgotPassword, resetPassword };
 }
 
 module.exports = makeController;

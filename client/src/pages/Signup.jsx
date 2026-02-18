@@ -1,20 +1,24 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
+
 const ERROR_MESSAGES = {
   EMAIL_EXISTS: 'An account with this email already exists.',
+  EMAIL_EXISTS_LOCAL: 'An account with this email already exists. Please log in with your password.',
   UNKNOWN_ERROR: 'Something went wrong. Please try again.',
 }
 
 export default function Signup() {
-  const { register, user, isLoading: authLoading } = useAuth()
+  const { register, googleLogin, user, isLoading: authLoading } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const googleBtnRef = useRef(null)
 
   if (authLoading) {
     return (
@@ -22,6 +26,43 @@ export default function Signup() {
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
       </div>
     )
+  }
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || user) return
+
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.onload = () => {
+      window.google?.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleResponse,
+      })
+      if (googleBtnRef.current) {
+        window.google?.accounts.id.renderButton(googleBtnRef.current, {
+          theme: 'filled_black',
+          size: 'large',
+          width: '100%',
+          text: 'signup_with',
+        })
+      }
+    }
+    document.head.appendChild(script)
+    return () => { script.remove() }
+  }, [user])
+
+  async function handleGoogleResponse(response) {
+    setError('')
+    setIsLoading(true)
+    try {
+      await googleLogin(response.credential)
+      navigate('/dashboard')
+    } catch (err) {
+      setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   if (user) return <Navigate to="/dashboard" replace />
@@ -130,6 +171,20 @@ export default function Signup() {
               {isLoading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
+
+          {GOOGLE_CLIENT_ID && (
+            <>
+              <div className="relative my-6">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-slate-600" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="bg-slate-800 px-3 text-slate-400">or</span>
+                </div>
+              </div>
+              <div ref={googleBtnRef} className="flex justify-center" />
+            </>
+          )}
 
           <p className="mt-6 text-center text-sm text-slate-400">
             Already have an account?{' '}

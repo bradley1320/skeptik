@@ -10,7 +10,8 @@ datasource db {
 model User {
   id               String         @id @default(cuid())
   email            String         @unique
-  passwordHash     String
+  passwordHash     String?
+  authProvider     AuthProvider    @default(LOCAL)
   emailVerified    Boolean        @default(false)
   verifyToken      String?        @unique
   verifyTokenExp   DateTime?
@@ -81,6 +82,11 @@ model ProcessedEvent {
 enum Tier {
   FREE
   PRO
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
 }
 
 enum InputType {

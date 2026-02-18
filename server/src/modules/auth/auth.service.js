@@ -1,8 +1,11 @@
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
 const config = require('../../config');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../../services/email');
+
+const googleClient = config.google.clientId ? new OAuth2Client(config.google.clientId) : null;
 
 const SALT_ROUNDS = 12;
 const VERIFY_TOKEN_EXPIRY_HOURS = 24;
@@ -45,7 +48,7 @@ class AuthService {
     const tokens = await this._generateTokens(user);
 
     return {
-      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, createdAt: user.createdAt },
+      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
@@ -65,6 +68,13 @@ class AuthService {
       throw err;
     }
 
+    if (user.authProvider === 'GOOGLE') {
+      const err = new Error('This account uses Google sign-in. Please use the Google button to log in.');
+      err.code = 'GOOGLE_ACCOUNT';
+      err.statusCode = 400;
+      throw err;
+    }
+
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       const err = new Error('Invalid email or password');
@@ -76,7 +86,59 @@ class AuthService {
     const tokens = await this._generateTokens(user);
 
     return {
-      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, createdAt: user.createdAt },
+      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
+
+  async googleLogin(idToken) {
+    if (!googleClient) {
+      const err = new Error('Google login is not configured');
+      err.code = 'GOOGLE_NOT_CONFIGURED';
+      err.statusCode = 500;
+      throw err;
+    }
+
+    let payload;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken,
+        audience: config.google.clientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      const err = new Error('Invalid Google token');
+      err.code = 'INVALID_GOOGLE_TOKEN';
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const email = payload.email.toLowerCase();
+
+    let user = await this.prisma.user.findUnique({ where: { email } });
+
+    if (user && user.authProvider === 'LOCAL') {
+      const err = new Error('An account with this email already exists. Please log in with your password.');
+      err.code = 'EMAIL_EXISTS_LOCAL';
+      err.statusCode = 409;
+      throw err;
+    }
+
+    if (!user) {
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          authProvider: 'GOOGLE',
+          emailVerified: true,
+        },
+      });
+    }
+
+    const tokens = await this._generateTokens(user);
+
+    return {
+      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
