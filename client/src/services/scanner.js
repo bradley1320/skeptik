@@ -10,8 +10,12 @@ export async function scanUrl(url) {
   return response.data
 }
 
-export async function getScanHistory(page = 1, limit = 10) {
-  const response = await api.get('/scans', { params: { page, limit } })
+export async function getScanHistory(page = 1, limit = 10, filters = {}) {
+  const params = { page, limit }
+  if (filters.search) params.search = filters.search
+  if (filters.verdict) params.verdict = filters.verdict
+  if (filters.inputType) params.inputType = filters.inputType
+  const response = await api.get('/scans', { params })
   return response.data
 }
 

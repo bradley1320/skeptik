@@ -137,16 +137,37 @@ async function getScanHistory(req, res, next) {
 
     const prisma = req.app.get('prisma');
 
+    // Build dynamic where clause from query params
+    const where = { userId: req.user.userId };
+
+    // Verdict filter (e.g. ?verdict=SAFE or ?verdict=SCAM)
+    const validVerdicts = ['SAFE', 'SUSPICIOUS', 'LIKELY_SCAM', 'SCAM', 'INCONCLUSIVE'];
+    if (req.query.verdict && validVerdicts.includes(req.query.verdict.toUpperCase())) {
+      where.verdict = req.query.verdict.toUpperCase();
+    }
+
+    // Input type filter (e.g. ?inputType=URL or ?inputType=TEXT)
+    if (req.query.inputType && ['TEXT', 'URL'].includes(req.query.inputType.toUpperCase())) {
+      where.inputType = req.query.inputType.toUpperCase();
+    }
+
+    // Text search (searches inputText and inputUrl)
+    if (req.query.search && typeof req.query.search === 'string' && req.query.search.trim()) {
+      const term = req.query.search.trim();
+      where.OR = [
+        { inputText: { contains: term, mode: 'insensitive' } },
+        { inputUrl: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+
     const [scans, total] = await Promise.all([
       prisma.scan.findMany({
-        where: { userId: req.user.userId },
+        where,
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
       }),
-      prisma.scan.count({
-        where: { userId: req.user.userId },
-      }),
+      prisma.scan.count({ where }),
     ]);
 
     return success(res, {

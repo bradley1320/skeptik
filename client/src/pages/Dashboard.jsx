@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { HiOutlineSearch, HiOutlineChevronLeft, HiOutlineChevronRight } from 'react-icons/hi'
+import { HiOutlineSearch, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX } from 'react-icons/hi'
 import { getScanHistory } from '../services/scanner'
 import { useAuth } from '../hooks/useAuth'
 import ScanResult from '../components/ScanResult'
@@ -12,6 +12,15 @@ const VERDICT_CONFIG = {
   scam: { label: 'Scam Detected', badgeClass: 'bg-red-500/20 text-red-400 border border-red-500/30' },
   inconclusive: { label: 'Inconclusive', badgeClass: 'bg-slate-500/20 text-slate-400 border border-slate-500/30' },
 }
+
+const VERDICT_FILTERS = [
+  { value: '', label: 'All' },
+  { value: 'SAFE', label: 'Safe' },
+  { value: 'SUSPICIOUS', label: 'Suspicious' },
+  { value: 'LIKELY_SCAM', label: 'Likely Scam' },
+  { value: 'SCAM', label: 'Scam' },
+  { value: 'INCONCLUSIVE', label: 'Inconclusive' },
+]
 
 function getScoreColorClass(score) {
   if (score >= 80) return 'text-emerald-400'
@@ -113,15 +122,16 @@ export default function Dashboard() {
   const [expandedId, setExpandedId] = useState(null)
   const [error, setError] = useState(null)
 
-  useEffect(() => {
-    fetchScans(pagination.page)
-  }, [pagination.page])
+  // Filter state
+  const [search, setSearch] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [verdictFilter, setVerdictFilter] = useState('')
 
-  async function fetchScans(page) {
+  const fetchScans = useCallback(async (page, filters = {}) => {
     setIsLoading(true)
     setError(null)
     try {
-      const data = await getScanHistory(page, 10)
+      const data = await getScanHistory(page, 10, filters)
       setScans(data.scans)
       setPagination(data.pagination)
     } catch (err) {
@@ -130,6 +140,33 @@ export default function Dashboard() {
     } finally {
       setIsLoading(false)
     }
+  }, [])
+
+  // Refetch when page or filters change
+  useEffect(() => {
+    const filters = {}
+    if (search) filters.search = search
+    if (verdictFilter) filters.verdict = verdictFilter
+    fetchScans(pagination.page, filters)
+  }, [pagination.page, search, verdictFilter, fetchScans])
+
+  function handleSearch(e) {
+    e.preventDefault()
+    setSearch(searchInput)
+    setPagination((prev) => ({ ...prev, page: 1 }))
+    setExpandedId(null)
+  }
+
+  function clearSearch() {
+    setSearchInput('')
+    setSearch('')
+    setPagination((prev) => ({ ...prev, page: 1 }))
+  }
+
+  function handleVerdictFilter(value) {
+    setVerdictFilter(value)
+    setPagination((prev) => ({ ...prev, page: 1 }))
+    setExpandedId(null)
   }
 
   function toggleExpand(scanId) {
@@ -141,102 +178,155 @@ export default function Dashboard() {
     setExpandedId(null)
   }
 
-  // Loading state
-  if (isLoading) {
-    return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-white mb-2">Scan History</h1>
-        <p className="text-slate-400 text-sm mb-6">Loading your scans...</p>
+  const hasFilters = search || verdictFilter
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-8">
+      <h1 className="text-2xl font-bold text-white mb-1">Scan History</h1>
+      <p className="text-slate-400 text-sm mb-6">
+        {isLoading ? 'Loading your scans...' : `${pagination.total} scan${pagination.total !== 1 ? 's' : ''}${hasFilters ? ' matching filters' : ''}`}
+      </p>
+
+      {/* Search and filters */}
+      <div className="space-y-3 mb-6">
+        {/* Search bar */}
+        <form onSubmit={handleSearch} className="flex gap-2">
+          <div className="relative flex-1">
+            <HiOutlineSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-4 h-4" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search scans..."
+              className="w-full bg-slate-800 text-slate-100 border border-slate-600 rounded-lg pl-9 pr-9 py-2 text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={clearSearch}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+              >
+                <HiOutlineX className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            className="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+          >
+            Search
+          </button>
+        </form>
+
+        {/* Verdict filter pills */}
+        <div className="flex flex-wrap gap-2">
+          {VERDICT_FILTERS.map((f) => (
+            <button
+              key={f.value}
+              onClick={() => handleVerdictFilter(f.value)}
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                verdictFilter === f.value
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-800 text-slate-400 border border-slate-700 hover:border-slate-600 hover:text-slate-300'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Loading state */}
+      {isLoading && (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <SkeletonCard key={i} />
           ))}
         </div>
-      </div>
-    )
-  }
+      )}
 
-  // Error state
-  if (error) {
-    return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-white mb-6">Scan History</h1>
+      {/* Error state */}
+      {!isLoading && error && (
         <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 text-center">
           <p className="text-red-400">{error}</p>
           <button
-            onClick={() => fetchScans(pagination.page)}
+            onClick={() => fetchScans(pagination.page, { search, verdict: verdictFilter })}
             className="mt-4 bg-slate-700 hover:bg-slate-600 text-white font-medium px-5 py-2 rounded-lg transition-colors"
           >
             Retry
           </button>
         </div>
-      </div>
-    )
-  }
+      )}
 
-  // Empty state
-  if (scans.length === 0 && pagination.total === 0) {
-    return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-white mb-6">Scan History</h1>
+      {/* Empty state */}
+      {!isLoading && !error && scans.length === 0 && (
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
           <HiOutlineSearch className="mx-auto text-slate-500 w-16 h-16 mb-4" />
-          <h2 className="text-xl font-semibold text-slate-300 mb-2">No scans yet</h2>
-          <p className="text-slate-400 mb-6">Try analyzing a job posting!</p>
-          <Link
-            to="/"
-            className="inline-block bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
-          >
-            Check a Job Posting
-          </Link>
+          {hasFilters ? (
+            <>
+              <h2 className="text-xl font-semibold text-slate-300 mb-2">No matching scans</h2>
+              <p className="text-slate-400 mb-6">Try adjusting your search or filters.</p>
+              <button
+                onClick={() => { clearSearch(); setVerdictFilter('') }}
+                className="inline-block bg-slate-700 hover:bg-slate-600 text-white font-medium px-6 py-2.5 rounded-lg transition-colors"
+              >
+                Clear Filters
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 className="text-xl font-semibold text-slate-300 mb-2">No scans yet</h2>
+              <p className="text-slate-400 mb-6">Try analyzing a job posting!</p>
+              <Link
+                to="/"
+                className="inline-block bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
+              >
+                Check a Job Posting
+              </Link>
+            </>
+          )}
         </div>
-      </div>
-    )
-  }
-
-  // Normal state with scans
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold text-white mb-1">Scan History</h1>
-      <p className="text-slate-400 text-sm mb-6">
-        You've run {pagination.total} scan{pagination.total !== 1 ? 's' : ''}
-      </p>
+      )}
 
       {/* Scan list */}
-      <div className="space-y-3">
-        {scans.map((scan) => (
-          <ScanCard
-            key={scan.id}
-            scan={scan}
-            isExpanded={expandedId === scan.id}
-            onToggle={() => toggleExpand(scan.id)}
-          />
-        ))}
-      </div>
+      {!isLoading && !error && scans.length > 0 && (
+        <>
+          <div className="space-y-3">
+            {scans.map((scan) => (
+              <ScanCard
+                key={scan.id}
+                scan={scan}
+                isExpanded={expandedId === scan.id}
+                onToggle={() => toggleExpand(scan.id)}
+              />
+            ))}
+          </div>
 
-      {/* Pagination */}
-      {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-center gap-4 mt-8">
-          <button
-            onClick={() => goToPage(pagination.page - 1)}
-            disabled={pagination.page <= 1}
-            className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white"
-          >
-            <HiOutlineChevronLeft className="w-4 h-4" />
-            Previous
-          </button>
-          <span className="text-slate-400 text-sm">
-            Page {pagination.page} of {pagination.totalPages}
-          </span>
-          <button
-            onClick={() => goToPage(pagination.page + 1)}
-            disabled={pagination.page >= pagination.totalPages}
-            className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white"
-          >
-            Next
-            <HiOutlineChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+          {/* Pagination */}
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center justify-center gap-4 mt-8">
+              <button
+                onClick={() => goToPage(pagination.page - 1)}
+                disabled={pagination.page <= 1}
+                className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white"
+              >
+                <HiOutlineChevronLeft className="w-4 h-4" />
+                Previous
+              </button>
+              <span className="text-slate-400 text-sm">
+                Page {pagination.page} of {pagination.totalPages}
+              </span>
+              <button
+                onClick={() => goToPage(pagination.page + 1)}
+                disabled={pagination.page >= pagination.totalPages}
+                className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white"
+              >
+                Next
+                <HiOutlineChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
