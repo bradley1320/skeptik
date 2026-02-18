@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { HiOutlineSearch, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX, HiOutlineShare, HiOutlineClipboardCheck } from 'react-icons/hi'
-import { getScanHistory, shareScan, unshareScan } from '../services/scanner'
+import { HiOutlineSearch, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX, HiOutlineShare, HiOutlineClipboardCheck, HiOutlineDownload } from 'react-icons/hi'
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { getScanHistory, shareScan, unshareScan, getAnalytics, exportScans } from '../services/scanner'
 import { useAuth } from '../hooks/useAuth'
 import ScanResult from '../components/ScanResult'
 
@@ -140,6 +141,14 @@ function ScanCard({ scan, isExpanded, onToggle, onShare }) {
   )
 }
 
+const VERDICT_COLORS = {
+  SAFE: '#34d399',
+  SUSPICIOUS: '#fbbf24',
+  LIKELY_SCAM: '#fb923c',
+  SCAM: '#f87171',
+  INCONCLUSIVE: '#94a3b8',
+}
+
 export default function Dashboard() {
   const { user } = useAuth()
   const [scans, setScans] = useState([])
@@ -147,11 +156,28 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true)
   const [expandedId, setExpandedId] = useState(null)
   const [error, setError] = useState(null)
+  const [analytics, setAnalytics] = useState(null)
+  const [showAnalytics, setShowAnalytics] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   // Filter state
   const [search, setSearch] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [verdictFilter, setVerdictFilter] = useState('')
+
+  useEffect(() => {
+    if (showAnalytics && !analytics) {
+      getAnalytics().then(setAnalytics).catch(() => {})
+    }
+  }, [showAnalytics, analytics])
+
+  async function handleExport() {
+    setExporting(true)
+    try {
+      await exportScans()
+    } catch { /* ignore */ }
+    setExporting(false)
+  }
 
   const fetchScans = useCallback(async (page, filters = {}) => {
     setIsLoading(true)
@@ -219,10 +245,98 @@ export default function Dashboard() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold text-white mb-1">Scan History</h1>
+      <div className="flex items-center justify-between mb-1">
+        <h1 className="text-2xl font-bold text-white">Scan History</h1>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowAnalytics(!showAnalytics)}
+            className="text-sm font-medium text-slate-400 hover:text-emerald-400 transition-colors"
+          >
+            {showAnalytics ? 'Hide Analytics' : 'Analytics'}
+          </button>
+          <button
+            onClick={handleExport}
+            disabled={exporting}
+            className="flex items-center gap-1 text-sm font-medium text-slate-400 hover:text-emerald-400 transition-colors disabled:opacity-50"
+          >
+            <HiOutlineDownload className="w-4 h-4" />
+            {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+        </div>
+      </div>
       <p className="text-slate-400 text-sm mb-6">
         {isLoading ? 'Loading your scans...' : `${pagination.total} scan${pagination.total !== 1 ? 's' : ''}${hasFilters ? ' matching filters' : ''}`}
       </p>
+
+      {/* Analytics section */}
+      {showAnalytics && analytics && (
+        <div className="mb-8 space-y-4">
+          {/* Stat cards */}
+          <div className="grid grid-cols-3 gap-4">
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-white">{analytics.totalScans}</p>
+              <p className="text-xs text-slate-400 mt-1">Total Scans</p>
+            </div>
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-white">{analytics.recentScanCount}</p>
+              <p className="text-xs text-slate-400 mt-1">Last 30 Days</p>
+            </div>
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-white">{analytics.avgTrustScore ?? '—'}</p>
+              <p className="text-xs text-slate-400 mt-1">Avg Trust Score</p>
+            </div>
+          </div>
+
+          {/* Charts row */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Line chart: scans over time */}
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
+              <h3 className="text-sm font-semibold text-slate-300 mb-3">Scans Over Time</h3>
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart data={analytics.scansOverTime}>
+                  <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => v.slice(5)} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#94a3b8' }} width={30} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', fontSize: 12 }}
+                    labelStyle={{ color: '#94a3b8' }}
+                  />
+                  <Line type="monotone" dataKey="count" stroke="#34d399" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Pie chart: verdict distribution */}
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
+              <h3 className="text-sm font-semibold text-slate-300 mb-3">Verdict Distribution</h3>
+              {analytics.verdictDistribution.length > 0 ? (
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart>
+                    <Pie
+                      data={analytics.verdictDistribution}
+                      dataKey="count"
+                      nameKey="verdict"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={70}
+                      label={({ verdict, count }) => `${verdict} (${count})`}
+                      labelLine={false}
+                    >
+                      {analytics.verdictDistribution.map((entry) => (
+                        <Cell key={entry.verdict} fill={VERDICT_COLORS[entry.verdict] || '#94a3b8'} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', fontSize: 12 }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-slate-500 text-sm text-center py-16">No data yet</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Search and filters */}
       <div className="space-y-3 mb-6">

@@ -38,3 +38,18 @@ export async function getSharedScan(token) {
   const response = await api.get(`/shared/${token}`)
   return response.data
 }
+
+export async function getAnalytics() {
+  const response = await api.get('/scans/analytics')
+  return response.data
+}
+
+export async function exportScans() {
+  const response = await api.get('/scans/export', { responseType: 'blob' })
+  const url = window.URL.createObjectURL(response.data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'skeptik-scans.csv'
+  a.click()
+  window.URL.revokeObjectURL(url)
+}

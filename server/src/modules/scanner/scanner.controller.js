@@ -208,6 +208,99 @@ async function getScanById(req, res, next) {
   }
 }
 
+async function getAnalytics(req, res, next) {
+  try {
+    const prisma = req.app.get('prisma');
+    const userId = req.user.userId;
+
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+    // Get all scans in the last 30 days for this user
+    const recentScans = await prisma.scan.findMany({
+      where: { userId, createdAt: { gte: thirtyDaysAgo } },
+      select: { createdAt: true, verdict: true, trustScore: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // Scans per day
+    const scansPerDay = {};
+    for (let d = new Date(thirtyDaysAgo); d <= new Date(); d.setDate(d.getDate() + 1)) {
+      scansPerDay[d.toISOString().split('T')[0]] = 0;
+    }
+    for (const scan of recentScans) {
+      const day = scan.createdAt.toISOString().split('T')[0];
+      scansPerDay[day] = (scansPerDay[day] || 0) + 1;
+    }
+    const scansOverTime = Object.entries(scansPerDay).map(([date, count]) => ({ date, count }));
+
+    // Verdict distribution
+    const verdictCounts = {};
+    let totalScore = 0;
+    for (const scan of recentScans) {
+      verdictCounts[scan.verdict] = (verdictCounts[scan.verdict] || 0) + 1;
+      totalScore += scan.trustScore;
+    }
+    const verdictDistribution = Object.entries(verdictCounts).map(([verdict, count]) => ({ verdict, count }));
+
+    // Total scans
+    const totalScans = await prisma.scan.count({ where: { userId } });
+
+    // Average trust score
+    const avgTrustScore = recentScans.length > 0 ? Math.round(totalScore / recentScans.length) : null;
+
+    return success(res, {
+      scansOverTime,
+      verdictDistribution,
+      totalScans,
+      avgTrustScore,
+      recentScanCount: recentScans.length,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function exportScans(req, res, next) {
+  try {
+    const prisma = req.app.get('prisma');
+    const userId = req.user.userId;
+
+    const scans = await prisma.scan.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        createdAt: true,
+        inputType: true,
+        inputUrl: true,
+        verdict: true,
+        trustScore: true,
+        flags: true,
+      },
+    });
+
+    const csvHeader = 'Date,Input Type,URL,Verdict,Trust Score,Flags\n';
+    const csvRows = scans.map((scan) => {
+      const date = scan.createdAt.toISOString().split('T')[0];
+      const inputType = scan.inputType;
+      const url = scan.inputUrl ? `"${scan.inputUrl.replace(/"/g, '""')}"` : '';
+      const verdict = scan.verdict;
+      const score = scan.trustScore;
+      const flagsSummary = Array.isArray(scan.flags)
+        ? `"${scan.flags.map((f) => f.description || f.rule || '').join('; ').replace(/"/g, '""')}"`
+        : '';
+      return `${date},${inputType},${url},${verdict},${score},${flagsSummary}`;
+    }).join('\n');
+
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="skeptik-scans.csv"');
+    return res.send(csvHeader + csvRows);
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function shareScan(req, res, next) {
   try {
     const { id } = req.params;
@@ -287,4 +380,4 @@ async function getSharedScan(req, res, next) {
   }
 }
 
-module.exports = { scanAnonymous, scanPro, getScanHistory, getScanById, shareScan, unshareScan, getSharedScan };
+module.exports = { scanAnonymous, scanPro, getScanHistory, getScanById, getAnalytics, exportScans, shareScan, unshareScan, getSharedScan };
