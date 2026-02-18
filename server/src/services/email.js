@@ -12,7 +12,7 @@ async function sendVerificationEmail(email, token) {
   const verifyUrl = `${config.clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
 
   await resend.emails.send({
-    from: 'Skeptik <onboarding@resend.dev>',
+    from: 'Skeptik <noreply@skeptik.app>',
     to: email,
     subject: 'Verify your Skeptik email',
     html: `
@@ -34,7 +34,7 @@ async function sendPasswordResetEmail(email, token) {
   const resetUrl = `${config.clientUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
   await resend.emails.send({
-    from: 'Skeptik <onboarding@resend.dev>',
+    from: 'Skeptik <noreply@skeptik.app>',
     to: email,
     subject: 'Reset your Skeptik password',
     html: `
@@ -51,7 +51,7 @@ async function sendScamAlertEmail(email, scanUrl) {
   if (!resend) return;
 
   await resend.emails.send({
-    from: 'Skeptik <onboarding@resend.dev>',
+    from: 'Skeptik <noreply@skeptik.app>',
     to: email,
     subject: 'Scam Alert: A posting you scanned was flagged',
     html: `
@@ -99,7 +99,7 @@ async function sendSubscriptionChangeEmail(email, action) {
   };
 
   await resend.emails.send({
-    from: 'Skeptik <onboarding@resend.dev>',
+    from: 'Skeptik <noreply@skeptik.app>',
     to: email,
     subject: subjects[action] || 'Skeptik subscription update',
     html: bodies[action] || '<p>Your subscription has been updated.</p>',
