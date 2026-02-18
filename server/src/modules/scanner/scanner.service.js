@@ -106,6 +106,7 @@ class ScannerService {
 
     // Override metadata to reflect URL input
     result.metadata.inputType = 'url';
+    result.metadata.scrapedText = scrapeResult.text;
 
     return result;
   }

@@ -3,8 +3,10 @@ import { useState } from 'react'
 const MAX_LENGTH = 50000
 const WARN_LENGTH = 45000
 
-function ScanForm({ onScan, isLoading }) {
+function ScanForm({ onScan, isLoading, isPro }) {
+  const [mode, setMode] = useState('text')
   const [text, setText] = useState('')
+  const [url, setUrl] = useState('')
   const [validationError, setValidationError] = useState('')
 
   const charCount = text.length
@@ -13,20 +15,39 @@ function ScanForm({ onScan, isLoading }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!text.trim()) {
-      setValidationError('Please paste a job posting first')
-      return
-    }
-    if (text.length > MAX_LENGTH) {
-      setValidationError('Text exceeds maximum length of 50,000 characters')
-      return
-    }
     setValidationError('')
-    onScan({ text: text.trim() })
+
+    if (mode === 'url') {
+      const trimmed = url.trim()
+      if (!trimmed) {
+        setValidationError('Please enter a URL')
+        return
+      }
+      if (!/^https?:\/\/.+/i.test(trimmed)) {
+        setValidationError('Please enter a valid URL starting with http:// or https://')
+        return
+      }
+      onScan({ url: trimmed })
+    } else {
+      if (!text.trim()) {
+        setValidationError('Please paste a job posting first')
+        return
+      }
+      if (text.length > MAX_LENGTH) {
+        setValidationError('Text exceeds maximum length of 50,000 characters')
+        return
+      }
+      onScan({ text: text.trim() })
+    }
   }
 
   const handleTextChange = (e) => {
     setText(e.target.value)
+    if (validationError) setValidationError('')
+  }
+
+  const handleUrlChange = (e) => {
+    setUrl(e.target.value)
     if (validationError) setValidationError('')
   }
 
@@ -36,22 +57,80 @@ function ScanForm({ onScan, isLoading }) {
       ? 'text-yellow-400'
       : 'text-slate-500'
 
-  const isDisabled = !text.trim() || isLoading || isOverMax
+  const isTextDisabled = !text.trim() || isLoading || isOverMax
+  const isUrlDisabled = !url.trim() || isLoading
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="relative">
-        <textarea
-          value={text}
-          onChange={handleTextChange}
-          placeholder="Paste a job posting here to check if it's a scam..."
-          rows={7}
-          className="w-full bg-slate-800 text-slate-100 border border-slate-600 rounded-lg px-4 py-3 resize-y placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
-        />
-        <span className={`absolute bottom-3 right-3 text-xs font-mono ${charCountColor}`}>
-          {charCount.toLocaleString()} / {MAX_LENGTH.toLocaleString()}
-        </span>
+      {/* Mode toggle tabs */}
+      <div className="flex rounded-lg overflow-hidden border border-slate-600">
+        <button
+          type="button"
+          onClick={() => { setMode('text'); setValidationError('') }}
+          className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
+            mode === 'text'
+              ? 'bg-emerald-600 text-white'
+              : 'bg-slate-800 text-slate-400 hover:text-slate-300'
+          }`}
+        >
+          Paste Text
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (!isPro) return
+            setMode('url')
+            setValidationError('')
+          }}
+          disabled={!isPro}
+          className={`flex-1 py-2.5 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+            mode === 'url'
+              ? 'bg-emerald-600 text-white'
+              : !isPro
+                ? 'bg-slate-800 text-slate-600 cursor-not-allowed'
+                : 'bg-slate-800 text-slate-400 hover:text-slate-300'
+          }`}
+        >
+          Scan URL
+          {!isPro && (
+            <span className="text-[10px] font-bold bg-emerald-600/30 text-emerald-400 px-1.5 py-0.5 rounded">
+              PRO
+            </span>
+          )}
+        </button>
       </div>
+
+      {/* Text mode */}
+      {mode === 'text' && (
+        <div className="relative">
+          <textarea
+            value={text}
+            onChange={handleTextChange}
+            placeholder="Paste a job posting here to check if it's a scam..."
+            rows={7}
+            className="w-full bg-slate-800 text-slate-100 border border-slate-600 rounded-lg px-4 py-3 resize-y placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
+          />
+          <span className={`absolute bottom-3 right-3 text-xs font-mono ${charCountColor}`}>
+            {charCount.toLocaleString()} / {MAX_LENGTH.toLocaleString()}
+          </span>
+        </div>
+      )}
+
+      {/* URL mode */}
+      {mode === 'url' && (
+        <div className="space-y-2">
+          <input
+            type="text"
+            value={url}
+            onChange={handleUrlChange}
+            placeholder="https://example.com/job-posting"
+            className="w-full bg-slate-800 text-slate-100 border border-slate-600 rounded-lg px-4 py-3 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
+          />
+          <p className="text-slate-500 text-xs">
+            Works best with static job pages. Dynamic sites (LinkedIn, Indeed) may need text paste instead.
+          </p>
+        </div>
+      )}
 
       {validationError && (
         <p className="text-red-400 text-sm">{validationError}</p>
@@ -59,7 +138,7 @@ function ScanForm({ onScan, isLoading }) {
 
       <button
         type="submit"
-        disabled={isDisabled}
+        disabled={mode === 'url' ? isUrlDisabled : isTextDisabled}
         className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold py-3 px-6 rounded-lg transition-colors"
       >
         {isLoading ? (
@@ -85,14 +164,12 @@ function ScanForm({ onScan, isLoading }) {
             </svg>
             Analyzing...
           </>
+        ) : mode === 'url' ? (
+          'Scan URL'
         ) : (
           'Analyze Posting'
         )}
       </button>
-
-      <p className="text-center text-slate-500 text-xs">
-        Have a URL instead? Pro members can scan URLs directly.
-      </p>
     </form>
   )
 }

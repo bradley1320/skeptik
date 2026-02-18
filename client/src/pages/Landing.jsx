@@ -2,9 +2,12 @@ import { Link } from 'react-router-dom'
 import ScanForm from '../components/ScanForm'
 import ScanResult from '../components/ScanResult'
 import { useScan } from '../hooks/useScan'
+import { useAuth } from '../hooks/useAuth'
 
 function Landing() {
   const { result: scanResult, isLoading, error, submitScan, resetScan } = useScan()
+  const { user } = useAuth()
+  const isPro = user?.tier?.toUpperCase() === 'PRO'
 
   return (
     <div className="text-white">
@@ -36,7 +39,7 @@ function Landing() {
           </h2>
 
           {!scanResult && (
-            <ScanForm onScan={submitScan} isLoading={isLoading} />
+            <ScanForm onScan={submitScan} isLoading={isLoading} isPro={isPro} />
           )}
 
           {error === 'MONTHLY_LIMIT_REACHED' ? (
