@@ -19,3 +19,8 @@ export async function deleteAccount() {
   const response = await api.delete('/users/me')
   return response.data
 }
+
+export async function getUsage() {
+  const response = await api.get('/users/me/usage')
+  return response.data
+}

@@ -3,7 +3,7 @@ import { useState } from 'react'
 const MAX_LENGTH = 50000
 const WARN_LENGTH = 45000
 
-function ScanForm({ onScan, isLoading, isPro }) {
+function ScanForm({ onScan, isLoading, isPro, usage }) {
   const [mode, setMode] = useState('text')
   const [text, setText] = useState('')
   const [url, setUrl] = useState('')
@@ -170,6 +170,26 @@ function ScanForm({ onScan, isLoading, isPro }) {
           'Analyze Posting'
         )}
       </button>
+
+      {/* Usage indicator */}
+      {usage && usage.limit != null && (
+        <div className="flex items-center justify-center gap-2 text-xs">
+          <div className="flex-1 max-w-48 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                usage.used >= usage.limit ? 'bg-red-500' : usage.used >= usage.limit - 1 ? 'bg-amber-500' : 'bg-emerald-500'
+              }`}
+              style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }}
+            />
+          </div>
+          <span className={usage.used >= usage.limit ? 'text-red-400' : 'text-slate-500'}>
+            {usage.used}/{usage.limit} scans this month
+          </span>
+        </div>
+      )}
+      {usage && usage.limit == null && (
+        <p className="text-center text-slate-500 text-xs">Unlimited scans with Pro</p>
+      )}
     </form>
   )
 }

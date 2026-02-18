@@ -103,4 +103,17 @@ async function changePassword(req, res, next) {
   }
 }
 
-module.exports = { getProfile, updateProfile, deleteAccount, changePassword };
+async function getUsage(req, res, next) {
+  try {
+    const service = getService(req.app.get('prisma'));
+    const used = await service.getMonthlyUsage(req.user.userId);
+    const tier = req.user.tier || 'FREE';
+    const limit = tier === 'PRO' ? null : 5;
+
+    return success(res, { used, limit, tier });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { getProfile, updateProfile, deleteAccount, changePassword, getUsage };

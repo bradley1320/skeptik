@@ -1,13 +1,22 @@
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import ScanForm from '../components/ScanForm'
 import ScanResult from '../components/ScanResult'
 import { useScan } from '../hooks/useScan'
 import { useAuth } from '../hooks/useAuth'
+import { getUsage } from '../services/users'
 
 function Landing() {
   const { result: scanResult, isLoading, error, submitScan, resetScan } = useScan()
   const { user } = useAuth()
   const isPro = user?.tier?.toUpperCase() === 'PRO'
+  const [usage, setUsage] = useState(null)
+
+  useEffect(() => {
+    if (user) {
+      getUsage().then(setUsage).catch(() => {})
+    }
+  }, [user, scanResult])
 
   return (
     <div className="text-white">
@@ -39,7 +48,7 @@ function Landing() {
           </h2>
 
           {!scanResult && (
-            <ScanForm onScan={submitScan} isLoading={isLoading} isPro={isPro} />
+            <ScanForm onScan={submitScan} isLoading={isLoading} isPro={isPro} usage={usage} />
           )}
 
           {error === 'MONTHLY_LIMIT_REACHED' ? (
