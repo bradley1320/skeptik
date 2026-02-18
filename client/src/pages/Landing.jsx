@@ -88,7 +88,7 @@ function Landing() {
               {
                 step: '2',
                 title: 'Analyze',
-                description: 'Our engine checks 12 scam indicators including pay, contact info, and language patterns.',
+                description: 'Our engine checks 17 scam indicators including pay, contact info, and language patterns.',
               },
               {
                 step: '3',
