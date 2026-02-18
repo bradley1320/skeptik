@@ -1,5 +1,6 @@
 const Stripe = require('stripe');
 const config = require('../../config');
+const { sendSubscriptionChangeEmail } = require('../../services/email');
 
 const stripe = new Stripe(config.stripe.secretKey);
 
@@ -141,6 +142,12 @@ class PaymentsService {
         data: { eventId: event.id },
       }),
     ]);
+
+    // Send activation email
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailNotifications: true } });
+    if (user?.emailNotifications) {
+      sendSubscriptionChangeEmail(user.email, 'activated').catch((e) => console.error('Failed to send subscription email:', e.message));
+    }
   }
 
   async _handleSubscriptionUpdated(event) {
@@ -193,6 +200,12 @@ class PaymentsService {
         data: { eventId: event.id },
       }),
     ]);
+
+    // Send cancellation email
+    const user = await this.prisma.user.findUnique({ where: { id: subscription.userId }, select: { email: true, emailNotifications: true } });
+    if (user?.emailNotifications) {
+      sendSubscriptionChangeEmail(user.email, 'canceled').catch((e) => console.error('Failed to send subscription email:', e.message));
+    }
   }
 
   async _handlePaymentFailed(event) {
@@ -217,6 +230,12 @@ class PaymentsService {
         data: { eventId: event.id },
       }),
     ]);
+
+    // Send payment failed email
+    const user = await this.prisma.user.findUnique({ where: { id: subscription.userId }, select: { email: true, emailNotifications: true } });
+    if (user?.emailNotifications) {
+      sendSubscriptionChangeEmail(user.email, 'past_due').catch((e) => console.error('Failed to send payment failed email:', e.message));
+    }
   }
 
   async isProUser(userId) {

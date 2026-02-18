@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { success, error } = require('../../utils/responses');
 const { sanitizeText } = require('../../utils/sanitize');
 const { ScannerService } = require('./scanner.service');
+const { sendScamAlertEmail } = require('../../services/email');
 
 const scanner = new ScannerService();
 const MAX_TEXT_LENGTH = 50000;
@@ -41,6 +42,14 @@ async function scanAnonymous(req, res, next) {
           metadata: result.metadata,
         },
       });
+
+      // Send scam alert email if verdict is SCAM
+      if (result.verdict.toUpperCase() === 'SCAM') {
+        const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { email: true, emailNotifications: true } });
+        if (user?.emailNotifications) {
+          sendScamAlertEmail(user.email).catch((e) => console.error('Failed to send scam alert:', e.message));
+        }
+      }
     }
 
     return success(res, result);
@@ -122,6 +131,14 @@ async function scanPro(req, res, next) {
           metadata: result.metadata,
         },
       });
+
+      // Send scam alert email if verdict is SCAM
+      if (result.verdict.toUpperCase() === 'SCAM') {
+        const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { email: true, emailNotifications: true } });
+        if (user?.emailNotifications) {
+          sendScamAlertEmail(user.email).catch((e) => console.error('Failed to send scam alert:', e.message));
+        }
+      }
     }
 
     return success(res, result);
