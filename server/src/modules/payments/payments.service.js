@@ -10,6 +10,10 @@ const STATUS_MAP = {
   active: 'ACTIVE',
   canceled: 'CANCELED',
   past_due: 'PAST_DUE',
+  incomplete: 'CANCELED',
+  incomplete_expired: 'CANCELED',
+  unpaid: 'PAST_DUE',
+  paused: 'CANCELED',
 };
 
 /**
@@ -135,6 +139,12 @@ class PaymentsService {
       case 'invoice.payment_failed':
         await this._handlePaymentFailed(event);
         break;
+      case 'charge.refunded':
+        await this._handleChargeRefunded(event);
+        break;
+      case 'charge.disputed':
+        await this._handleChargeRefunded(event);
+        break;
       default:
         break;
     }
@@ -176,7 +186,7 @@ class PaymentsService {
 
   async _handleSubscriptionUpdated(event) {
     const stripeSub = event.data.object;
-    const status = STATUS_MAP[stripeSub.status] || 'ACTIVE';
+    const status = STATUS_MAP[stripeSub.status] || 'CANCELED';
     const tier = status === 'ACTIVE' ? 'PRO' : 'FREE';
 
     const subscription = await this.prisma.subscription.findUnique({
@@ -259,6 +269,55 @@ class PaymentsService {
     const user = await this.prisma.user.findUnique({ where: { id: subscription.userId }, select: { email: true, emailNotifications: true } });
     if (user?.emailNotifications) {
       sendSubscriptionChangeEmail(user.email, 'past_due').catch((e) => console.error('Failed to send payment failed email:', e.message));
+    }
+  }
+
+  async _handleChargeRefunded(event) {
+    const charge = event.data.object;
+    const customerId = charge.customer;
+    if (!customerId) return;
+
+    const user = await this.prisma.user.findUnique({
+      where: { stripeCustomerId: customerId },
+    });
+    if (!user) return;
+
+    const subscription = await this.prisma.subscription.findUnique({
+      where: { userId: user.id },
+    });
+
+    const ops = [
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { tier: 'FREE' },
+      }),
+      this.prisma.processedEvent.create({
+        data: { eventId: event.id },
+      }),
+    ];
+
+    if (subscription) {
+      ops.unshift(
+        this.prisma.subscription.delete({
+          where: { userId: user.id },
+        }),
+      );
+    }
+
+    await this.prisma.$transaction(ops);
+
+    // Cancel the Stripe subscription if it's still active
+    if (subscription) {
+      stripe.subscriptions.cancel(subscription.stripeSubscriptionId).catch((e) =>
+        console.error('Failed to cancel Stripe subscription after refund:', e.message),
+      );
+    }
+
+    if (user.emailNotifications !== false) {
+      const action = event.type === 'charge.disputed' ? 'canceled' : 'canceled';
+      sendSubscriptionChangeEmail(user.email, action).catch((e) =>
+        console.error('Failed to send refund email:', e.message),
+      );
     }
   }
 
