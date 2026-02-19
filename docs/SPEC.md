@@ -1,6 +1,6 @@
-# ScamShield — Project Specification
+# Skeptik — Project Specification
 
-> **Single source of truth for the ScamShield project.**
+> **Single source of truth for the Skeptik project.**
 > All implementation decisions reference this document. No scope creep — if it's not in here, it waits.
 >
 > **Revision 2** — Updated after peer review by ChatGPT, Grok, DeepSeek, and Gemini (2026-02-14).
@@ -10,7 +10,7 @@
 
 ## 1. Purpose
 
-ScamShield is a web-based SaaS application that helps job seekers determine whether a job posting is a scam. Users paste a job listing (text or URL) and receive an instant trust score with itemized red flags.
+Skeptik is a web-based SaaS application that helps job seekers determine whether a job posting is a scam. Users paste a job listing (text or URL) and receive an instant trust score with itemized red flags.
 
 **Target users:** Job seekers, career coaches, workforce development organizations.
 
@@ -73,7 +73,7 @@ ScamShield is a web-based SaaS application that helps job seekers determine whet
 ## 4. Project Structure
 
 ```
-scamshield/
+skeptik/
 ├── client/                       # React frontend
 │   ├── public/
 │   ├── src/
@@ -169,7 +169,7 @@ scamshield/
 
 ### 5.1 Scanner Module (Core)
 
-The heart of ScamShield. Analyzes job postings for scam indicators.
+The heart of Skeptik. Analyzes job postings for scam indicators.
 
 **Interface:**
 ```javascript
@@ -591,7 +591,7 @@ NODE_ENV=development
 PORT=3001
 
 # Database
-DATABASE_URL=postgresql://user:password@localhost:5432/scamshield
+DATABASE_URL=postgresql://user:password@localhost:5432/skeptik
 
 # Auth
 JWT_ACCESS_SECRET=change-me-access-secret
@@ -630,7 +630,7 @@ CLIENT_URL=http://localhost:5173
 - `npm install` succeeds from root
 - `npm run dev:server` starts Express on port 3001
 - `GET /api/health` returns `{ status: "ok", db: "connected" }` after querying the database `[R2]`
-- `npm run dev:client` starts React on port 5173, renders a "ScamShield" placeholder
+- `npm run dev:client` starts React on port 5173, renders a "Skeptik" placeholder
 - Prisma connects to PostgreSQL successfully
 - Repo pushed to GitHub
 
@@ -849,7 +849,7 @@ CLIENT_URL=http://localhost:5173
 - Mobile app (iOS/Android)
 - AI-powered analysis (Claude/OpenAI API tier)
 - Community reporting ("flag this listing")
-- Email forwarding analysis (forward suspicious email to check@scamshield.com)
+- Email forwarding analysis (forward suspicious email to check@skeptik.app)
 - Company database / reputation scores
 - Bulk scan API for enterprise
 - Dark mode

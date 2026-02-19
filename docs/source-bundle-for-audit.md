@@ -1,4 +1,4 @@
-# ScamShield Backend — Source Code Bundle
+# Skeptik Backend — Source Code Bundle
 **Purpose:** Security audit review
 **Tech Stack:** Node.js, Express, PostgreSQL, Prisma ORM, JWT auth, Stripe integration
 **DO NOT suggest changing the tech stack.**
@@ -778,7 +778,7 @@ module.exports = { scanAnonymous, scanPro, getScanHistory, getScanById };
 ## `server/src/modules/scanner/scanner.service.js`
 ```javascript
 /**
- * ScamShield Scanner Service
+ * Skeptik Scanner Service
  * Orchestrates rule checking, scoring, and verdict determination.
  */
 
@@ -938,7 +938,7 @@ module.exports = { ScannerService };
 ## `server/src/modules/scanner/scanner.rules.js`
 ```javascript
 /**
- * ScamShield Scanner Rules Engine
+ * Skeptik Scanner Rules Engine
  * 17 red flag rules for detecting scam job postings.
  * Each rule takes job posting text and returns a flag object or null.
  */
@@ -1625,7 +1625,7 @@ async function scrapeUrl(url) {
       maxBodyLength: 2 * 1024 * 1024,
       maxRedirects: 5,
       headers: {
-        'User-Agent': 'ScamShield/1.0 (Job Posting Analyzer)',
+        'User-Agent': 'Skeptik/1.0 (Job Posting Analyzer)',
         'Accept': 'text/html',
       },
       responseType: 'text',
