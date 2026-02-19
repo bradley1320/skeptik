@@ -14,24 +14,6 @@ const STATS = [
   { value: '<2s', label: 'Average analysis time' },
 ]
 
-const TESTIMONIALS = [
-  {
-    quote: "Skeptik caught red flags in a job offer I was about to accept. The salary seemed too good to be true — and it was.",
-    name: 'Sarah M.',
-    role: 'Job Seeker',
-  },
-  {
-    quote: "I forward every job posting through Skeptik before applying. It's saved me from at least two obvious scams.",
-    name: 'James L.',
-    role: 'Recent Graduate',
-  },
-  {
-    quote: "As a career coach, I recommend Skeptik to all my clients. The detailed flag breakdowns are incredibly useful.",
-    name: 'Priya K.',
-    role: 'Career Coach',
-  },
-]
-
 const FAQ_ITEMS = [
   {
     q: 'How does Skeptik detect job scams?',
@@ -227,34 +209,6 @@ function Landing() {
                 </div>
                 <h3 className="text-xl font-semibold mb-3">{item.title}</h3>
                 <p className="text-slate-400 leading-relaxed">{item.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials Section */}
-      <section className="py-20 bg-slate-800/50">
-        <div className="max-w-6xl mx-auto px-4">
-          <h2 className="text-3xl font-bold text-center mb-4">
-            Trusted by Job Seekers
-          </h2>
-          <p className="text-slate-400 text-center max-w-xl mx-auto mb-14">
-            See what our users have to say about staying safe from job scams.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {TESTIMONIALS.map((t) => (
-              <div
-                key={t.name}
-                className="bg-slate-800 border border-slate-700 rounded-xl p-6"
-              >
-                <p className="text-slate-300 text-sm leading-relaxed mb-4 italic">
-                  &ldquo;{t.quote}&rdquo;
-                </p>
-                <div>
-                  <p className="text-white font-medium text-sm">{t.name}</p>
-                  <p className="text-slate-500 text-xs">{t.role}</p>
-                </div>
               </div>
             ))}
           </div>
