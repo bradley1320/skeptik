@@ -52,12 +52,27 @@ function freeTierLimiter() {
 function scanRateLimiter() {
   const anonLimiter = createAnonymousLimiter();
   const freeLimit = freeTierLimiter();
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!req.user) {
       return anonLimiter(req, res, next);
     }
     if (req.user.tier === 'PRO') {
-      return next();
+      const prisma = req.app.get('prisma');
+      const user = await prisma.user.findUnique({
+        where: { id: req.user.userId },
+        select: { proExpiresAt: true },
+      });
+      // null proExpiresAt = Stripe subscriber or permanent, skip check
+      if (!user?.proExpiresAt || user.proExpiresAt > new Date()) {
+        return next();
+      }
+      // Expired admin grant — revert to FREE
+      await prisma.user.update({
+        where: { id: req.user.userId },
+        data: { tier: 'FREE', proExpiresAt: null },
+      });
+      req.user.tier = 'FREE';
+      // Fall through to free-tier limit check
     }
     return freeLimit(req, res, next);
   };

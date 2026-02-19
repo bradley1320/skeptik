@@ -21,6 +21,7 @@ model User {
   twoFactorEnabled  Boolean        @default(false)
   emailNotifications Boolean       @default(true)
   tier              Tier           @default(FREE)
+  proExpiresAt      DateTime?
   stripeCustomerId  String?        @unique
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt

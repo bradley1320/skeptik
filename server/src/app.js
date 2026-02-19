@@ -73,6 +73,7 @@ const scanRouter = require('./modules/scanner/scanner.router');
 const scansRouter = require('./modules/scanner/scans.router');
 const usersRouter = require('./modules/users/users.router');
 const paymentsRouter = require('./modules/payments/payments.router');
+const adminRouter = require('./modules/admin/admin.router');
 
 const { getSharedScan } = require('./modules/scanner/scanner.controller');
 
@@ -88,6 +89,7 @@ app.use('/api/scan', scanRouter);
 app.use('/api/scans', scansRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/payments', paymentsRouter);
+app.use('/api/admin', adminRouter);
 app.get('/api/shared/:token', sharedScanLimiter, getSharedScan);
 
 // Global error handler
