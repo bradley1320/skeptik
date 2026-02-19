@@ -53,7 +53,7 @@ export default function Signup() {
     setIsLoading(true)
     try {
       await googleLogin(response.credential)
-      navigate('/dashboard')
+      navigate('/')
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
     } finally {
@@ -69,7 +69,7 @@ export default function Signup() {
     )
   }
 
-  if (user) return <Navigate to="/dashboard" replace />
+  if (user) return <Navigate to="/" replace />
 
   const validate = () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -95,7 +95,7 @@ export default function Signup() {
     setIsLoading(true)
     try {
       await register(email, password)
-      navigate('/dashboard')
+      navigate('/')
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
     } finally {

@@ -60,7 +60,7 @@ export default function Login() {
     setIsLoading(true)
     try {
       await googleLogin(response.credential)
-      navigate('/dashboard')
+      navigate('/')
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
     } finally {
@@ -76,7 +76,7 @@ export default function Login() {
     )
   }
 
-  if (user) return <Navigate to="/dashboard" replace />
+  if (user) return <Navigate to="/" replace />
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -89,7 +89,7 @@ export default function Login() {
         setNeeds2FA(true)
         setTempToken(result.tempToken)
       } else {
-        navigate('/dashboard')
+        navigate('/')
       }
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
@@ -106,7 +106,7 @@ export default function Login() {
     try {
       const result = await verify2FA(tempToken, totpCode)
       completeLogin(result.user, result.accessToken)
-      navigate('/dashboard')
+      navigate('/')
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
     } finally {
