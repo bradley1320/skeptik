@@ -24,9 +24,20 @@ const app = express();
 app.use(helmet());
 
 // CORS — explicit origin, credentials enabled for httpOnly cookies
+const allowedOrigins = [config.clientUrl.replace(/\/+$/, '')];
+// Also allow www variant if using a custom domain
+const baseUrl = config.clientUrl.replace(/\/+$/, '');
+if (baseUrl.startsWith('https://') && !baseUrl.includes('localhost')) {
+  const host = baseUrl.replace('https://', '');
+  if (host.startsWith('www.')) {
+    allowedOrigins.push(`https://${host.slice(4)}`);
+  } else {
+    allowedOrigins.push(`https://www.${host}`);
+  }
+}
 app.use(
   cors({
-    origin: config.clientUrl,
+    origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -49,7 +60,7 @@ app.set('prisma', prisma);
 app.get('/api/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', corsOrigins: allowedOrigins });
   } catch {
     res.status(503).json({ status: 'error' });
   }
