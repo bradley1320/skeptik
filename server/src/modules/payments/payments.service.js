@@ -142,7 +142,7 @@ class PaymentsService {
       case 'charge.refunded':
         await this._handleChargeRefunded(event);
         break;
-      case 'charge.disputed':
+      case 'charge.dispute.created':
         await this._handleChargeRefunded(event);
         break;
       default:
