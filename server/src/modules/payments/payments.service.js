@@ -42,6 +42,16 @@ class PaymentsService {
 
     let stripeCustomerId = user.stripeCustomerId;
 
+    // Verify existing customer is valid, or create a new one
+    if (stripeCustomerId) {
+      try {
+        await stripe.customers.retrieve(stripeCustomerId);
+      } catch {
+        // Customer doesn't exist in current Stripe mode — clear and recreate
+        stripeCustomerId = null;
+      }
+    }
+
     if (!stripeCustomerId) {
       const customer = await stripe.customers.create({ email: user.email, metadata: { userId } });
       stripeCustomerId = customer.id;
