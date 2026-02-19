@@ -21,6 +21,7 @@ export default function Login() {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const googleBtnRef = useRef(null)
+  const googleCallbackRef = useRef(null)
 
   // 2FA state
   const [needs2FA, setNeeds2FA] = useState(false)
@@ -36,7 +37,7 @@ export default function Login() {
     script.onload = () => {
       window.google?.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
-        callback: handleGoogleResponse,
+        callback: (response) => googleCallbackRef.current?.(response),
       })
       if (googleBtnRef.current) {
         window.google?.accounts.id.renderButton(googleBtnRef.current, {
@@ -54,7 +55,7 @@ export default function Login() {
     return () => { script.remove() }
   }, [user])
 
-  async function handleGoogleResponse(response) {
+  googleCallbackRef.current = async (response) => {
     setError('')
     setIsLoading(true)
     try {

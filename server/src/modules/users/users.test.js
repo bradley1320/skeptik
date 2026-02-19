@@ -15,6 +15,12 @@ jest.mock('bcrypt', () => ({
   compare: jest.fn().mockResolvedValue(false),
 }));
 
+jest.mock('../../services/email', () => ({
+  sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+  sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+  sendSubscriptionChangeEmail: jest.fn().mockResolvedValue(undefined),
+}));
+
 const bcrypt = require('bcrypt');
 
 const request = require('supertest');
@@ -69,21 +75,31 @@ describe('GET /api/users/me', () => {
 describe('PATCH /api/users/me', () => {
   test('updates email (200)', async () => {
     const token = makeToken();
-    const updatedUser = {
+    const currentUser = {
       id: 'test-user-id',
-      email: 'updated@test.com',
+      email: 'test@test.com',
       tier: 'FREE',
+      authProvider: 'LOCAL',
+      passwordHash: '$2b$12$hashedpassword',
       stripeCustomerId: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+    const updatedUser = {
+      ...currentUser,
+      email: 'updated@test.com',
+    };
 
+    mockPrisma.user.findUnique.mockResolvedValue(currentUser);
     mockPrisma.user.update.mockResolvedValue(updatedUser);
+
+    const bcrypt = require('bcrypt');
+    bcrypt.compare.mockResolvedValue(true);
 
     const res = await request(app)
       .patch('/api/users/me')
       .set('Authorization', `Bearer ${token}`)
-      .send({ email: 'updated@test.com' });
+      .send({ email: 'updated@test.com', currentPassword: 'ValidPass123!' });
 
     expect(res.status).toBe(200);
     expect(res.body.email).toBe('updated@test.com');

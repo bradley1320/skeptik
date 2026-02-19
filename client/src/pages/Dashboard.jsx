@@ -165,7 +165,7 @@ const VERDICT_COLORS = {
 }
 
 export default function Dashboard() {
-  const { user } = useAuth()
+  useAuth()
   const [scans, setScans] = useState([])
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 })
   const [isLoading, setIsLoading] = useState(true)

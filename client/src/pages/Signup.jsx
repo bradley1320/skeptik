@@ -19,14 +19,7 @@ export default function Signup() {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const googleBtnRef = useRef(null)
-
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
-      </div>
-    )
-  }
+  const googleCallbackRef = useRef(null)
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || user) return
@@ -37,7 +30,7 @@ export default function Signup() {
     script.onload = () => {
       window.google?.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
-        callback: handleGoogleResponse,
+        callback: (response) => googleCallbackRef.current?.(response),
       })
       if (googleBtnRef.current) {
         window.google?.accounts.id.renderButton(googleBtnRef.current, {
@@ -55,7 +48,7 @@ export default function Signup() {
     return () => { script.remove() }
   }, [user])
 
-  async function handleGoogleResponse(response) {
+  googleCallbackRef.current = async (response) => {
     setError('')
     setIsLoading(true)
     try {
@@ -66,6 +59,14 @@ export default function Signup() {
     } finally {
       setIsLoading(false)
     }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+      </div>
+    )
   }
 
   if (user) return <Navigate to="/dashboard" replace />

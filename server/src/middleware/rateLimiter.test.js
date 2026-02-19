@@ -41,8 +41,9 @@ describe('freeTierLimiter', () => {
   beforeEach(() => {
     testApp = express();
     testApp.use(express.json());
+    testApp.set('prisma', mockPrisma);
 
-    const middleware = freeTierLimiter(mockPrisma);
+    const middleware = freeTierLimiter();
 
     testApp.post('/test', (req, res, next) => {
       // Simulate an authenticated FREE user
@@ -73,8 +74,9 @@ describe('freeTierLimiter', () => {
   test('skips limit for PRO users', async () => {
     const proApp = express();
     proApp.use(express.json());
+    proApp.set('prisma', mockPrisma);
 
-    const middleware = freeTierLimiter(mockPrisma);
+    const middleware = freeTierLimiter();
 
     proApp.post('/test', (req, res, next) => {
       req.user = { userId: 'pro-user-id', email: 'pro@test.com', tier: 'PRO' };
@@ -96,7 +98,9 @@ describe('scanRateLimiter', () => {
     const testApp = express();
     testApp.use(express.json());
 
-    const middleware = scanRateLimiter(mockPrisma);
+    testApp.set('prisma', mockPrisma);
+
+    const middleware = scanRateLimiter();
 
     testApp.post('/test', (req, res, next) => {
       req.user = { userId: 'pro-user-id', email: 'pro@test.com', tier: 'PRO' };
@@ -114,7 +118,9 @@ describe('scanRateLimiter', () => {
     const testApp = express();
     testApp.use(express.json());
 
-    const middleware = scanRateLimiter(mockPrisma);
+    testApp.set('prisma', mockPrisma);
+
+    const middleware = scanRateLimiter();
 
     testApp.post('/test', (req, res, next) => {
       req.user = { userId: 'free-user-id', email: 'free@test.com', tier: 'FREE' };
@@ -139,7 +145,9 @@ describe('scanRateLimiter', () => {
     const testApp = express();
     testApp.use(express.json());
 
-    const middleware = scanRateLimiter(mockPrisma);
+    testApp.set('prisma', mockPrisma);
+
+    const middleware = scanRateLimiter();
 
     testApp.post('/test', (req, res, next) => {
       // No req.user = anonymous

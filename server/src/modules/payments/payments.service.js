@@ -2,7 +2,9 @@ const Stripe = require('stripe');
 const config = require('../../config');
 const { sendSubscriptionChangeEmail } = require('../../services/email');
 
-const stripe = new Stripe(config.stripe.secretKey);
+const stripe = config.stripe.secretKey
+  ? new Stripe(config.stripe.secretKey)
+  : null;
 
 const STATUS_MAP = {
   active: 'ACTIVE',

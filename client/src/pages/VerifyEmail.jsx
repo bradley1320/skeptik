@@ -6,17 +6,13 @@ import { useAuth } from '../hooks/useAuth'
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams()
   const { setUser, user } = useAuth()
-  const [status, setStatus] = useState('loading') // loading | success | error
-  const [message, setMessage] = useState('')
+  const token = searchParams.get('token')
+  const [status, setStatus] = useState(token ? 'loading' : 'error')
+  const [message, setMessage] = useState(token ? '' : 'No verification token provided.')
 
   useEffect(() => {
+    if (!token) return
     let cancelled = false
-    const token = searchParams.get('token')
-    if (!token) {
-      setStatus('error')
-      setMessage('No verification token provided.')
-      return
-    }
 
     verifyEmail(token)
       .then((data) => {

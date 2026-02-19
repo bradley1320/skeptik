@@ -699,7 +699,7 @@ describe('URL Scraper - Failure Handling', () => {
     const result = await scrapeUrl('https://example.com/deleted-job');
     expect(result.success).toBe(false);
     expect(result.error).toBe('BLOCKED');
-    expect(result.message).toContain('blocked or not found');
+    expect(result.message).toContain('Page not found');
   });
 
   test('empty content returns EMPTY error', async () => {

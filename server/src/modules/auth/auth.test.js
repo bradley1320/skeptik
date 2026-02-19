@@ -4,6 +4,10 @@ const mockPrisma = {
   refreshToken: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), deleteMany: jest.fn(), update: jest.fn() },
   scan: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), count: jest.fn() },
   $queryRaw: jest.fn().mockResolvedValue([{ 1: 1 }]),
+  $transaction: jest.fn(async (arg) => {
+    if (typeof arg === 'function') return arg(mockPrisma);
+    return Promise.all(arg);
+  }),
 };
 
 jest.mock('@prisma/client', () => ({
@@ -176,6 +180,14 @@ describe('POST /api/auth/refresh', () => {
     };
 
     mockPrisma.refreshToken.findUnique.mockResolvedValue(record);
+    mockPrisma.refreshToken.delete.mockResolvedValue(record);
+    mockPrisma.refreshToken.create.mockResolvedValue({
+      id: 'new-token-id',
+      userId: 'test-user-id',
+      token: 'placeholder',
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
+    mockPrisma.refreshToken.update.mockResolvedValue({});
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'test-user-id',
       email: 'test@test.com',
