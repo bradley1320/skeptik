@@ -18,7 +18,7 @@ const TESTIMONIALS = [
   {
     quote: "Skeptik caught red flags in a job offer I was about to accept. The salary seemed too good to be true — and it was.",
     name: 'Sarah M.',
-    role: 'Software Engineer',
+    role: 'Job Seeker',
   },
   {
     quote: "I forward every job posting through Skeptik before applying. It's saved me from at least two obvious scams.",
@@ -27,8 +27,8 @@ const TESTIMONIALS = [
   },
   {
     quote: "As a career coach, I recommend Skeptik to all my clients. The detailed flag breakdowns are incredibly useful.",
-    name: 'Dr. Priya K.',
-    role: 'Career Counselor',
+    name: 'Priya K.',
+    role: 'Career Coach',
   },
 ]
 

@@ -60,6 +60,14 @@ const rules = [
         // High hourly + no experience combo
         /\bno\s+experience\b[\s\S]{0,200}\$\s*[3-9]\d\s*(?:[-–\/]\s*\$?\s*\d+\s*)?(?:per\s+)?(?:hour|hr)\b/i,
         /\$\s*[3-9]\d\s*(?:[-–\/]\s*\$?\s*\d+\s*)?(?:per\s+)?(?:hour|hr)\b[\s\S]{0,200}\bno\s+experience\b/i,
+        // Dollar sign AFTER number: "100-500$ per day", "1000$ per week"
+        /\b\d{1,3}(?:,\d{3})*(?:\s*[-–]\s*\d{1,3}(?:,\d{3})*)*\s*\$\s*(?:per\s+)?(?:day|daily|week|wk)\b/i,
+        // "Daily/weekly earning" BEFORE dollar amount
+        /\b(?:daily|weekly|per\s+day)\s+(?:earning|income|pay|wage|salary)s?\b[^.]{0,40}\$\s*\d+/i,
+        // "Earn X per day" with flexible dollar placement
+        /\bearn\s+(?:\$\s*)?\d{1,3}(?:,\d{3})*(?:\s*[-–]\s*(?:\$\s*)?\d{1,3}(?:,\d{3})*)*\s+(?:per\s+)?(?:day|daily)\b/i,
+        // Written-out dollar word: "500 dollars daily", "200 USD per day"
+        /\b\d{3,}\s+(?:dollars?|USD)\s*(?:per\s+)?(?:day|daily|week|weekly)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -124,6 +132,17 @@ const rules = [
         /\b(?:deposit|payment|fee)\s+(?:required|needed)\s+(?:before|upfront|to\s+start|to\s+begin)\b/i,
         /\b(?:pay|send|submit)\b[^.]{0,40}\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
         /\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
+        // "Bring" + dollar amount: "must bring $700"
+        /\bbring\b[^.]{0,60}\$\s*\d+/i,
+        // "Unlock" with payment context
+        /\bunlock\b[^.]{0,80}\$\s*\d+/i,
+        /\$\s*\d+[^.]{0,80}\bunlock\b/i,
+        // "Purchase/invest" as payment verbs
+        /\b(?:purchase|invest(?:ment)?)\b[^.]{0,60}\$\s*\d+/i,
+        /\$\s*\d+[^.]{0,60}\b(?:purchase|invest(?:ment)?)\b/i,
+        // "Reimbursed" near upfront cost (still a scam pattern)
+        /\breimburse[ds]?\b[^.]{0,80}\$\s*\d+/i,
+        /\$\s*\d+[^.]{0,80}\breimburse[ds]?\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -179,6 +198,9 @@ const rules = [
         /\b(?:telegram|whatsapp|whats\s*app)\s*(?:@|:)\s*\S+/i,
         /(?:@\w+)\s*(?:on\s+)?(?:telegram|whatsapp|whats\s*app)\b/i,
         /\bon\s+(?:telegram|whatsapp|whats\s*app)\b/i,
+        // SMS recruitment patterns: "text yes", "reply interested"
+        /\btext\s+(?:yes|interested|me|us|now|start|apply)\b/i,
+        /\breply\s+(?:yes|interested|now|start|with)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -259,6 +281,8 @@ const rules = [
         /\b(?:100|one\s+hundred)\s*%?\s*(?:legit(?:imate)?|real|genuine)\b/i,
         /\btrust\s+(?:me|us)\b/i,
         /\bI\s+(?:promise|assure|guarantee)\s+(?:you\s+)?(?:this\s+is|it'?s?)\s+(?:real|legit|legitimate)\b/i,
+        /\bgullible\b/i,
+        /\beasy\s+money\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -268,6 +292,29 @@ const rules = [
             severity: this.severity,
             description: `Uses defensive language (a classic scam tell): "${match[0]}"`,
             evidence: extractEvidence(text, match.index, match[0].length),
+          };
+        }
+      }
+      return null;
+    },
+  },
+
+  // ── NEW: Unrealistic bonus tied to short timeframe ────────────────────────
+  {
+    id: 'unrealistic_bonus',
+    severity: 'medium',
+    check(text) {
+      const patterns = [
+        /\bbonus\s+of\s+\$\s*\d[\d,]*\s*(?:USD\s+)?(?:after|upon|within|for)\b[^.]{0,40}\b\d+\s*(?:working\s+)?(?:day|shift|hour)s?\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Unrealistic bonus tied to short timeframe: "${match[0].slice(0, 80)}"`,
+            evidence: extractEvidence(text, match.index, Math.min(match[0].length, 80)),
           };
         }
       }
@@ -355,9 +402,9 @@ const rules = [
     severity: 'high',
     check(text) {
       const hasWorkFromHome =
-        /\b(?:work\s+from\s+home|remote\s+work|work\s+remotely|home[- ]based)\b/i.test(text);
+        /\b(?:remote|work\s+from\s+home|wfh|home-?based|done\s+at\s+home|from\s+home|at\s+home|work\s+remotely)\b/i.test(text);
       const hasHighPay =
-        /\$\s*\d{1,3},?\d{3,}|\bhigh\s+(?:pay|salary|income|earning)\b|\btop\s+(?:pay|salary)\b|\bsix\s+figures?\b/i.test(
+        /\$\s*\d{3,}\s*(?:[-–\/]\s*\$?\s*\d{3,}\s*)?(?:per\s+)?(?:day|daily|week|wk)\b|\d{3,}\s*\$\s*(?:per\s+)?(?:day|daily|week|wk)\b|\bhigh\s+(?:pay|salary|income|earning)\b|\btop\s+(?:pay|salary)\b|\bsix\s+figures?\b/i.test(
           text
         );
       const hasNoExperience =

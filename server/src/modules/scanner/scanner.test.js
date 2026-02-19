@@ -240,6 +240,24 @@ const REAL_SCAM_RESHIPPING = `
   Limited spots available!
 `;
 
+// Evasive scam examples — dollar-after-number, SMS recruitment, indirect payment demands
+const EVASIVE_SCAM_SALARY_TEXT = `
+  WE ARE Hiring ‼️
+  Remote position available!! Can be done at home!!
+  Part time or Full time
+  100-500$ per day
+  No experience required
+  DM or text yes or interested to apply
+`;
+
+const EVASIVE_SCAM_UPFRONT_PAYMENT = `
+  Now Hiring! Daily earning will be $200-$500.
+  You must bring $700 USD in $5 bills as a security deposit
+  in order to unlock more earning opportunities.
+  Bonus of $1000 USD upon successful completing 8 working days.
+  Don't be very gullible. This is easy money from home.
+`;
+
 // Additional legit postings for comprehensive testing
 const LEGIT_HEALTHCARE = `
   Registered Nurse (RN) - Medical/Surgical Unit
@@ -469,6 +487,50 @@ describe('Scanner Rules', () => {
     expect(noInterviewFlag).toBeDefined();
   });
 
+  test('detects dollar-after-number salary format ("100-500$ per day")', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
+    const salaryFlag = result.flags.find((f) => f.rule === 'unrealistic_salary');
+    expect(salaryFlag).toBeDefined();
+    expect(salaryFlag.severity).toBe('high');
+  });
+
+  test('detects "text yes" as messaging app redirect', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
+    const msgFlag = result.flags.find((f) => f.rule === 'messaging_app_redirect');
+    expect(msgFlag).toBeDefined();
+  });
+
+  test('detects "bring $700" as upfront payment', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_UPFRONT_PAYMENT);
+    const paymentFlag = result.flags.find((f) => f.rule === 'upfront_payment');
+    expect(paymentFlag).toBeDefined();
+    expect(paymentFlag.severity).toBe('critical');
+  });
+
+  test('detects unrealistic bonus tied to short timeframe', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_UPFRONT_PAYMENT);
+    const bonusFlag = result.flags.find((f) => f.rule === 'unrealistic_bonus');
+    expect(bonusFlag).toBeDefined();
+    expect(bonusFlag.severity).toBe('medium');
+  });
+
+  test('detects "gullible" and "easy money" as defensive language', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_UPFRONT_PAYMENT);
+    const defenseFlag = result.flags.find((f) => f.rule === 'defensive_language');
+    expect(defenseFlag).toBeDefined();
+  });
+
+  test('evasive salary scam scores below 50', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
+    expect(result.trustScore).toBeLessThan(50);
+  });
+
+  test('evasive upfront payment scam scores 0 (critical)', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_UPFRONT_PAYMENT);
+    expect(result.trustScore).toBe(0);
+    expect(result.verdict).toBe('scam');
+  });
+
   test('detects poor formatting (excessive caps)', () => {
     const capsText =
       'AMAZING OPPORTUNITY! EARN BIG MONEY! WORK FROM HOME! NO EXPERIENCE! APPLY NOW! GREAT PAY! FAST START! JOIN US TODAY!';
@@ -491,6 +553,8 @@ describe('Detection Rate — Scam Accuracy', () => {
     { name: 'REAL_SCAM_FAKE_OFFER', text: REAL_SCAM_FAKE_OFFER },
     { name: 'REAL_SCAM_WHATSAPP_TASK', text: REAL_SCAM_WHATSAPP_TASK },
     { name: 'REAL_SCAM_RESHIPPING', text: REAL_SCAM_RESHIPPING },
+    { name: 'EVASIVE_SCAM_SALARY_TEXT', text: EVASIVE_SCAM_SALARY_TEXT },
+    { name: 'EVASIVE_SCAM_UPFRONT_PAYMENT', text: EVASIVE_SCAM_UPFRONT_PAYMENT },
   ];
 
   const allLegit = [
