@@ -19,7 +19,7 @@ jest.mock('bcrypt', () => ({
 }));
 
 const mockStripe = {
-  customers: { create: jest.fn() },
+  customers: { create: jest.fn(), retrieve: jest.fn() },
   checkout: { sessions: { create: jest.fn() } },
   billingPortal: { sessions: { create: jest.fn() } },
   subscriptions: { retrieve: jest.fn(), list: jest.fn(), cancel: jest.fn() },
@@ -60,6 +60,7 @@ describe('POST /api/payments/checkout', () => {
       email: 'test@test.com',
       stripeCustomerId: 'cus_existing',
     });
+    mockStripe.customers.retrieve.mockResolvedValue({ id: 'cus_existing' });
     mockStripe.checkout.sessions.create.mockResolvedValue({
       url: 'https://checkout.stripe.com/session123',
     });
