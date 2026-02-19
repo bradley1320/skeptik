@@ -32,6 +32,9 @@ class PaymentsService {
   }
 
   async createCheckoutSession(userId) {
+    console.log(`[CHECKOUT] Starting for user ${userId}`);
+    console.log(`[CHECKOUT] Stripe key prefix: ${config.stripe.secretKey?.substring(0, 8)}`);
+
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       const err = new Error('User not found');
@@ -41,24 +44,32 @@ class PaymentsService {
     }
 
     let stripeCustomerId = user.stripeCustomerId;
+    console.log(`[CHECKOUT] DB stripeCustomerId: ${stripeCustomerId}`);
 
     // Verify existing customer is valid, or create a new one
     if (stripeCustomerId) {
       try {
         await stripe.customers.retrieve(stripeCustomerId);
-      } catch {
-        // Customer doesn't exist in current Stripe mode — clear and recreate
+        console.log(`[CHECKOUT] Customer valid: ${stripeCustomerId}`);
+      } catch (err) {
+        console.log(`[CHECKOUT] Customer invalid: ${err.message} — clearing from DB`);
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: { stripeCustomerId: null },
+        });
         stripeCustomerId = null;
       }
     }
 
     if (!stripeCustomerId) {
+      console.log(`[CHECKOUT] Creating new Stripe customer for ${user.email}`);
       const customer = await stripe.customers.create({ email: user.email, metadata: { userId } });
       stripeCustomerId = customer.id;
       await this.prisma.user.update({
         where: { id: userId },
         data: { stripeCustomerId },
       });
+      console.log(`[CHECKOUT] New customer created: ${stripeCustomerId}`);
     }
 
     const session = await stripe.checkout.sessions.create({
@@ -70,6 +81,7 @@ class PaymentsService {
       metadata: { userId },
     });
 
+    console.log(`[CHECKOUT] Session created, redirecting`);
     return session.url;
   }
 
