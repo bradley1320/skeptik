@@ -47,23 +47,6 @@ async function sendPasswordResetEmail(email, token) {
   });
 }
 
-async function sendScamAlertEmail(email, scanUrl) {
-  if (!resend) return;
-
-  await resend.emails.send({
-    from: 'Skeptik <noreply@skeptik.app>',
-    to: email,
-    subject: 'Scam Alert: A posting you scanned was flagged',
-    html: `
-      <h2>Scam Alert</h2>
-      <p>A job posting you recently scanned has been flagged as a <strong>scam</strong>.</p>
-      <p>We recommend avoiding this posting and reporting it to the platform where you found it.</p>
-      <p><a href="${config.clientUrl}/dashboard">View your scan history</a></p>
-      <p style="color: #666; font-size: 12px;">You can disable these alerts in your <a href="${config.clientUrl}/settings">notification settings</a>.</p>
-    `,
-  });
-}
-
 async function sendSubscriptionChangeEmail(email, action) {
   if (!resend) return;
 
@@ -109,6 +92,5 @@ async function sendSubscriptionChangeEmail(email, action) {
 module.exports = {
   sendVerificationEmail,
   sendPasswordResetEmail,
-  sendScamAlertEmail,
   sendSubscriptionChangeEmail,
 };

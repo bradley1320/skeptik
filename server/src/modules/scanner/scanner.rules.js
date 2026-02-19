@@ -1,6 +1,6 @@
 /**
  * Skeptik Scanner Rules Engine
- * 17 red flag rules for detecting scam job postings.
+ * 18 red flag rules for detecting scam job postings.
  * Each rule takes job posting text and returns a flag object or null.
  */
 

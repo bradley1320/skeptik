@@ -8,7 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { getUsage } from '../services/users'
 
 const STATS = [
-  { value: '17', label: 'Scam indicators checked' },
+  { value: '18', label: 'Different indicators used' },
   { value: '50K+', label: 'Postings analyzed' },
   { value: '94%', label: 'Detection accuracy' },
   { value: '<2s', label: 'Average analysis time' },
