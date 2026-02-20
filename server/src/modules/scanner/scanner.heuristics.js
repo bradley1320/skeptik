@@ -38,10 +38,10 @@ const heuristics = [
     severity: 'low',
     check(text) {
       // Legal entity suffixes
-      if (/\b(?:Inc|LLC|Ltd|Corp)\.?\b/i.test(text)) return null;
+      if (/\b(?:Inc|LLC|Ltd|Corp|Co\.|GmbH|S\.?A\.?|Pty|PLC|LP|LLP|Group|Holdings|International|Solutions|Services|Technologies|Systems|Partners)\.?\b/i.test(text)) return null;
 
       // Domain extensions (standalone or in URLs/emails)
-      if (/\.(?:com|org|io|net|edu|gov)\b/i.test(text)) return null;
+      if (/\.(?:com|org|io|net|edu|gov|co\.uk|app|dev)\b/i.test(text)) return null;
 
       // Email with non-generic domain
       const emailMatch = text.match(/[\w.+-]+@([\w.-]+\.\w+)/i);
@@ -51,11 +51,17 @@ const heuristics = [
         if (!generic.includes(domain)) return null;
       }
 
+      // Named company in typical intro context: "at CompanyName", "about CompanyName",
+      // "CompanyName is a...", "join CompanyName", "for CompanyName"
+      // Matches 1-4 capitalized words that look like a proper noun company name
+      if (/\b(?:at|about|join|for|with|from)\s+(?:[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]*){0,3})\s*(?:,|\.|\bis\b|\bwas\b|\bhas\b|\bare\b)/i.test(text)) return null;
+      if (/\b[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]*){0,3}\s+(?:is\s+(?:a|the|one|at|an)\b|was\s+founded\b|specializes\b|provides?\b|offers?\b)/i.test(text)) return null;
+
       return {
         rule: this.id,
         severity: this.severity,
         description: 'No company name, domain, or legal entity identifier found',
-        evidence: 'No Inc/LLC/Ltd/Corp, no .com/.org/.io/.net/.edu/.gov, no company email',
+        evidence: 'No company identifier found in posting',
       };
     },
   },
@@ -183,6 +189,17 @@ const heuristics = [
         /\bqualifications?\b/i,
         /\brequirements?\b/i,
         /\bmaster(?:'?s)?\b/i,
+        /\bskills?\s*(?:required|needed|preferred|include|:)\b/i,
+        /\bexperience\s+(?:in|with|preferred|working)\b/i,
+        /(?<!\bno\s+)\bexperience\s+required\b/i,
+        /\bproficien(?:t|cy)\b/i,
+        /\bknowledge\s+of\b/i,
+        /\bmust\s+(?:have|be|possess)\b/i,
+        /\bability\s+to\b/i,
+        /\bfamiliar(?:ity)?\s+with\b/i,
+        /\bstrong\s+(?:\w+\s+)?skills\b/i,
+        /\bminimum\s+\d+/i,
+        /\bpreferred\s+(?:skills|qualifications|experience)\b/i,
       ];
       for (const pattern of qualPatterns) {
         if (pattern.test(text)) return null;

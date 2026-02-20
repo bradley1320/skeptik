@@ -11,22 +11,23 @@ const rules = [
     check(text) {
       const patterns = [
         /\bapply\s+now\b/i,
-        /\bapply\s+today\b/i,
         /\bstart\s+today\b/i,
         /\blimited\s+time\b/i,
         /\bact\s+fast\b/i,
-        /\basap\b/i,
-        /\bimmediately\b/i,
         /\bhurry\b/i,
         /\blimited\s+spots?\b/i,
         /\bfilling\s+(?:up\s+)?fast\b/i,
         /\bfirst\s+come\b/i,
         /\bwon'?t\s+last\b/i,
         /\bdon'?t\s+miss\b/i,
+        /\bdon'?t\s+(?:let\s+(?:this|the)\s+)?(?:opportunity|chance)\s+pass\b/i,
         /\bexpires?\s+(?:in\s+)?\d+\s+hours?\b/i,
         /\btime[- ]sensitive\b/i,
         /\bthis\s+(?:week|opportunity)\s+(?:only|won'?t\s+last)\b/i,
         /\bbefore\s+(?:it'?s?\s+)?(?:too\s+late|gone|positions?\s+fill)\b/i,
+        /\bget\s+started\s+right\s+now\b/i,
+        /\bpositions?\s+(?:are\s+)?(?:still\s+)?available\b/i,
+        /\burgently\s+(?:required|needed|hiring|looking)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -47,27 +48,31 @@ const rules = [
     id: 'unrealistic_salary',
     severity: 'high',
     check(text) {
+      // Dollar amount helper: matches $1000, $1,000, $1000.00, $2,500.00
+      // Reusable fragment: \$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?
       const patterns = [
-        /\$\s*\d{1,3},?\d{3,}\s*\/?\s*(?:per\s+)?(?:week|wk)\b/i,
-        /\$\s*\d{3,}\s*\/?\s*(?:per\s+)?(?:day|daily)\b/i,
+        /\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*\/?\s*(?:per\s+|a\s+)?(?:week|wk)\b/i,
+        /\$\s*\d{3}[,\d]*(?:\.\d{1,2})?\s*\/?\s*(?:per\s+|a\s+)?(?:day|daily)\b/i,
         /\bsix\s+figures?\b[^.]*\bno\s+experience\b/i,
         /\bno\s+experience\b[^.]*\bsix\s+figures?\b/i,
-        /\bearn\s+\$\s*\d{1,3},?\d{3,}\s*(?:from\s+home|weekly|per\s+week)\b/i,
-        /\$\s*\d{1,3},?\d{3,}\s*(?:[-\/]\s*\$?\s*\d{1,3},?\d{3,}\s*)?(?:per\s+)?(?:week|wk)\b/i,
-        /\bmake\s+\$\s*\d{1,3},?\d{3,}\s*(?:from\s+home|weekly|per\s+week|a\s+week)\b/i,
-        // Range formats: $X-$Y/day
-        /\$\s*\d{3,}\s*[-–]\s*\$?\s*\d{3,}\s*(?:per\s+)?(?:day|daily)\b/i,
+        // "earn/make [over|up to] $X [a|per] week" — flexible verb + modifier + time
+        /\b(?:earn|make|earning|making)\s+(?:over\s+|up\s+to\s+)?\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*\$?\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*)?(?:from\s+home|weekly|per\s+week|a\s+week|per\s+day|a\s+day|daily)\b/i,
+        // $X-$Y or $X to $Y per week/day (with decimal support)
+        /\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*\$?\s*|to\s+\$?\s*)\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:\w+\s+)?(?:per\s+|a\s+)?(?:week|wk|day|daily)\b/i,
+        /\bmake\s+(?:over\s+|up\s+to\s+)?\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:from\s+home|weekly|per\s+week|a\s+week)\b/i,
         // High hourly + no experience combo
         /\bno\s+experience\b[\s\S]{0,200}\$\s*[3-9]\d\s*(?:[-–\/]\s*\$?\s*\d+\s*)?(?:per\s+)?(?:hour|hr)\b/i,
         /\$\s*[3-9]\d\s*(?:[-–\/]\s*\$?\s*\d+\s*)?(?:per\s+)?(?:hour|hr)\b[\s\S]{0,200}\bno\s+experience\b/i,
         // Dollar sign AFTER number: "100-500$ per day", "1000$ per week"
-        /\b\d{1,3}(?:,\d{3})*(?:\s*[-–]\s*\d{1,3}(?:,\d{3})*)*\s*\$\s*(?:per\s+)?(?:day|daily|week|wk)\b/i,
+        /\b\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\s*(?:[-–]\s*\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)*\s*\$\s*(?:per\s+|a\s+)?(?:day|daily|week|wk)\b/i,
         // "Daily/weekly earning" BEFORE dollar amount
         /\b(?:daily|weekly|per\s+day)\s+(?:earning|income|pay|wage|salary)s?\b[^.]{0,40}\$\s*\d+/i,
         // "Earn X per day" with flexible dollar placement
-        /\bearn\s+(?:\$\s*)?\d{1,3}(?:,\d{3})*(?:\s*[-–]\s*(?:\$\s*)?\d{1,3}(?:,\d{3})*)*\s+(?:per\s+)?(?:day|daily)\b/i,
+        /\bearn\s+(?:\$\s*)?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?(?:\s*[-–]\s*(?:\$\s*)?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)*\s+(?:per\s+|a\s+)?(?:day|daily)\b/i,
         // Written-out dollar word: "500 dollars daily", "200 USD per day"
-        /\b\d{3,}\s+(?:dollars?|USD)\s*(?:per\s+)?(?:day|daily|week|weekly)\b/i,
+        /\b\d{3,}\s+(?:dollars?|USD)\s*(?:per\s+|a\s+)?(?:day|daily|week|weekly)\b/i,
+        // "Get/receive [biggest] cash" + amount per day/week
+        /\$\s*\d{3}[,\d]*(?:\.\d{1,2})?\s+(?:\w+\s+)?(?:per\s+|a\s+|each\s+)?(?:day|daily|week)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -89,21 +94,17 @@ const rules = [
     severity: 'critical',
     check(text) {
       const patterns = [
-        /\b(?:ssn|social\s+security(?:\s+number)?)\b/i,
-        /\bbank\s+(?:account|details|information|routing)\b/i,
-        /\bcredit\s+card(?:\s+(?:number|info|information|details))?\b/i,
-        /\brouting\s+number\b/i,
-        /\baccount\s+number\b/i,
+        // SSN only when explicitly requesting it (not in "background check" context)
+        /\b(?:send|provide|submit|share|give|need|require)\b[^.]{0,80}\b(?:ssn|social\s+security\s+number)\b/i,
+        /\b(?:ssn|social\s+security\s+number)\b[^.]{0,80}\b(?:send|provide|submit|share|give)\b/i,
+        /\b(?:send|provide|submit|share|give|need)\b[^.]{0,80}\bbank\s+(?:account|details|routing)\b/i,
+        /\b(?:send|provide|submit|share|give|need)\b[^.]{0,80}\bcredit\s+card\s+(?:number|info|information|details)\b/i,
+        /\b(?:send|provide|submit|share|give)\b[^.]{0,80}\brouting\s+number\b/i,
         /\bdate\s+of\s+birth\b/i,
         /\b(?:DOB|d\.o\.b\.)\b/,
         /\bgovernment[- ]issued\s+(?:id|photo\s+id|identification)\b/i,
-        /\b(?:send|provide|submit|share|give)\b[^.]{0,120}\b(?:passport|driver'?s?\s+licen[cs]e)\b/i,
-        /\b(?:passport|driver'?s?\s+licen[cs]e)\b[^.]{0,120}\b(?:send|provide|submit|share|give|copy|upload)\b/i,
         /\bcopy\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e|photo\s+id)\b/i,
         /\bphoto\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e)\b/i,
-        // Phone/name harvesting in job postings
-        /\b(?:send|provide|submit|share|include|give)\b[^.]{0,80}\b(?:phone|mobile|cell)\s*(?:number|#|no\.?)?\b/i,
-        /\b(?:phone|mobile|cell)\s*(?:number|#|no\.?)\b[^.]{0,80}\b(?:send|provide|submit|share|include|text|comment)\b/i,
         /\bcomment\s+(?:below\s+)?(?:with\s+)?your\s+(?:name|phone|number)\b/i,
       ];
       for (const pattern of patterns) {
@@ -129,24 +130,18 @@ const rules = [
         /\bpay\s+(?:for\s+)?(?:training|materials)\b/i,
         /\bbuy\s+(?:equipment|supplies|materials|starter\s+kit)\b/i,
         /\bprocessing\s+fee\b/i,
-        /\bbackground\s+check\s+fee\b/i,
         /\bstarter\s+kit\s+cost\b/i,
         /\b(?:registration|application|enrollment)\s+fee\b/i,
         /\brequire[ds]?\s+(?:a\s+)?(?:deposit|payment|fee)\s+(?:before|upfront|in\s+advance)\b/i,
         /\b(?:deposit|payment|fee)\s+(?:required|needed)\s+(?:before|upfront|to\s+start|to\s+begin)\b/i,
         /\b(?:pay|send|submit)\b[^.]{0,40}\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
-        /\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
         // "Bring" + dollar amount: "must bring $700"
         /\bbring\b[^.]{0,60}\$\s*\d+/i,
         // "Unlock" with payment context
         /\bunlock\b[^.]{0,80}\$\s*\d+/i,
         /\$\s*\d+[^.]{0,80}\bunlock\b/i,
-        // "Purchase/invest" as payment verbs
-        /\b(?:purchase|invest(?:ment)?)\b[^.]{0,60}\$\s*\d+/i,
-        /\$\s*\d+[^.]{0,60}\b(?:purchase|invest(?:ment)?)\b/i,
-        // "Reimbursed" near upfront cost (still a scam pattern)
-        /\breimburse[ds]?\b[^.]{0,80}\$\s*\d+/i,
-        /\$\s*\d+[^.]{0,80}\breimburse[ds]?\b/i,
+        // Invest + dollar amount in hiring/job context (not general business investment)
+        /\b(?:invest|purchase)\b[^.]{0,40}\$\s*\d+[^.]{0,40}\b(?:background|start|begin|training|kit|fee)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -169,11 +164,11 @@ const rules = [
     severity: 'critical',
     check(text) {
       const patterns = [
-        /\bwestern\s+union\b/i,
-        /\bmoney\s*gram\b/i,
-        /\bwire\s+(?:the\s+)?(?:funds?|money|remaining|rest|transfer)\b/i,
-        /\bwire\s+(?:it|them|payment)\b/i,
-        /\bmoney\s+order\b/i,
+        // Western Union / MoneyGram only in payment instruction context (not as client names)
+        /\b(?:send|pay|transfer|wire)\b[^.]{0,60}\b(?:western\s+union|money\s*gram)\b/i,
+        /\b(?:via|through|using)\s+(?:western\s+union|money\s*gram)\b/i,
+        /\bwire\s+(?:the\s+)?(?:funds?|money|remaining|rest)\s+(?:to|back|via)\b/i,
+        /\bwire\s+(?:it|them)\s+(?:to|back)\b/i,
         /\bsend\s+(?:the\s+)?(?:remaining|rest)\s+(?:funds?|money|amount)\b/i,
       ];
       for (const pattern of patterns) {
@@ -339,15 +334,13 @@ const rules = [
     id: 'vague_company',
     severity: 'medium',
     check(text) {
+      // Only flag truly vague descriptions — skip "our team" etc. which are normal in legit postings
       const vaguePatterns = [
         /\ba\s+leading\s+company\b/i,
         /\bfast[- ]growing\s+company\b/i,
         /\btop\s+company\b/i,
         /\bwell[- ]known\s+(?:company|organization|firm)\b/i,
         /\breputable\s+(?:company|organization|firm)\b/i,
-        /\bour\s+company\b(?![^.]*(?:inc|llc|ltd|corp|\.com))/i,
-        /\bour\s+(?:\w+\s+)?team\b(?![^.]*(?:inc|llc|ltd|corp|\.com))/i,
-        /\bjoin\s+(?:our|the|a)\s+(?:\w+\s+)?team\b(?![^.]*(?:inc|llc|ltd|corp|\.com))/i,
         /\bmajor\s+(?:company|corporation|firm)\b/i,
         /\binternational\s+(?:company|organization|firm)\b/i,
       ];
@@ -417,13 +410,13 @@ const rules = [
     severity: 'high',
     check(text) {
       const hasWorkFromHome =
-        /\b(?:remote|work\s+from\s+home|wfh|home-?based|done\s+at\s+home|from\s+home|at\s+home|work\s+remotely)\b/i.test(text);
+        /\b(?:remote|work\s+from\s+home|wfh|home-?based|done\s+at\s+home|from\s+home|at\s+home|work\s+remotely|from\s+(?:the\s+)?comfort\s+of\s+(?:your|their)\s+(?:own\s+)?home|work\s+(?:at|in)\s+(?:your|their)\s+(?:own\s+)?home)\b/i.test(text);
       const hasHighPay =
-        /\$\s*\d{3,}\s*(?:[-–\/]\s*\$?\s*\d{3,}\s*)?(?:per\s+)?(?:day|daily|week|wk)\b|\d{3,}\s*\$\s*(?:per\s+)?(?:day|daily|week|wk)\b|\bhigh\s+(?:pay|salary|income|earning)\b|\btop\s+(?:pay|salary)\b|\bsix\s+figures?\b/i.test(
+        /\$\s*\d{3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–\/]\s*\$?\s*\d{3}[,\d]*(?:\.\d{1,2})?\s*)?(?:per\s+|a\s+)?(?:day|daily|week|wk)\b|\d{3,}\s*\$\s*(?:per\s+|a\s+)?(?:day|daily|week|wk)\b|\bhigh\s+(?:pay|salary|income|earning)\b|\btop\s+(?:pay|salary)\b|\bsix\s+figures?\b|\b(?:earn|make|earning)\s+(?:over\s+|up\s+to\s+)?\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*\$?\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*)?(?:per\s+|a\s+)?(?:week|day|daily)\b/i.test(
           text
         );
       const hasNoExperience =
-        /\bno\s+(?:\w+\s+)?experience\s*(?:needed|required|necessary)?\b|\bno\s+skills?\s+(?:needed|required)\b/i.test(
+        /\bno\s+(?:\w+\s+)?experience\s*(?:is\s+)?(?:needed|required|necessary)?\b|\bno\s+skills?\s+(?:needed|required)\b/i.test(
           text
         );
 
@@ -435,6 +428,17 @@ const rules = [
           description:
             'Combines work-from-home, high pay, and no experience needed — a common scam pattern',
           evidence: 'Multiple indicators: work from home + high pay + no experience required',
+        };
+      }
+
+      // 2 of 3: WFH + high pay (common scam combo even without "no experience" claim)
+      if (hasWorkFromHome && hasHighPay) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description:
+            'Combines work-from-home with unusually high pay claims — a common scam lure',
+          evidence: 'Indicators: work from home + high pay claims',
         };
       }
 
@@ -460,6 +464,33 @@ const rules = [
         };
       }
 
+      return null;
+    },
+  },
+
+  // ── NEW: Aggregator / middleman job posting ──────────────────────────────
+  {
+    id: 'aggregator_middleman',
+    severity: 'medium',
+    check(text) {
+      const patterns = [
+        /\b(?:connect(?:ed|ing)?|match(?:ed|ing)?|link(?:ed|ing)?|pair(?:ed|ing)?)\s+(?:you\s+)?with\s+(?:companies|employers|businesses)\s+(?:who\s+are\s+|that\s+are\s+)?(?:hiring|looking|seeking)\b/i,
+        /\bcompanies\s+(?:who\s+are\s+|that\s+are\s+)?hiring\s+(?:employees\s+)?(?:directly\s+)?(?:to\s+work|from)\b/i,
+        /\bwe\s+(?:are\s+)?seeking\s+individuals\s+to\s+be\s+connected\b/i,
+        /\bplace(?:d|ment)?\s+with\s+(?:top|leading|major|various)\s+(?:companies|employers|firms)\b/i,
+        /\bwork\s+for\s+(?:top|leading|major|various)\s+(?:companies|brands|employers)\b[^.]{0,60}\b(?:from\s+home|remote)\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Appears to be an aggregator/middleman rather than a direct employer: "${match[0]}"`,
+            evidence: extractEvidence(text, match.index, match[0].length),
+          };
+        }
+      }
       return null;
     },
   },

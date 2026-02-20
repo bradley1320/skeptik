@@ -134,7 +134,9 @@ class ScannerService {
     }
 
     // Compound penalty: multiple flags together are worse than the sum of parts
-    if (flags.length >= 3) {
+    // Only apply when there are medium+ severity flags (not just heuristic low flags)
+    const mediumPlusFlags = flags.filter((f) => f.severity === 'medium' || f.severity === 'high');
+    if (flags.length >= 3 && mediumPlusFlags.length >= 1) {
       score -= 15;
     }
 
