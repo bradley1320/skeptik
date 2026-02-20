@@ -62,10 +62,19 @@ describe('freeTierLimiter', () => {
     expect(res.body.ok).toBe(true);
   });
 
-  test('returns 429 MONTHLY_LIMIT_REACHED when free user hits 5 scans', async () => {
-    mockPrisma.scan.count.mockResolvedValue(5);
+  test('returns 429 MONTHLY_LIMIT_REACHED when free user hits 10 text scans', async () => {
+    mockPrisma.scan.count.mockResolvedValue(10);
 
     const res = await request(testApp).post('/test').send({});
+    expect(res.status).toBe(429);
+    expect(res.body.error).toBe('MONTHLY_LIMIT_REACHED');
+    expect(res.body.upgradeUrl).toBe('/pricing');
+  });
+
+  test('returns 429 MONTHLY_LIMIT_REACHED when free user hits 3 URL scans', async () => {
+    mockPrisma.scan.count.mockResolvedValue(3);
+
+    const res = await request(testApp).post('/test').send({ url: 'https://example.com/job' });
     expect(res.status).toBe(429);
     expect(res.body.error).toBe('MONTHLY_LIMIT_REACHED');
     expect(res.body.upgradeUrl).toBe('/pricing');
@@ -134,8 +143,8 @@ describe('scanRateLimiter', () => {
     const res1 = await request(testApp).post('/test').send({});
     expect(res1.status).toBe(200);
 
-    // At limit
-    mockPrisma.scan.count.mockResolvedValue(5);
+    // At text limit (10)
+    mockPrisma.scan.count.mockResolvedValue(10);
     const res2 = await request(testApp).post('/test').send({});
     expect(res2.status).toBe(429);
     expect(res2.body.error).toBe('MONTHLY_LIMIT_REACHED');

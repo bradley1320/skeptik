@@ -19,7 +19,7 @@ vi.mock('../hooks/useAuth', () => ({
 }))
 
 vi.mock('../services/users', () => ({
-  getUsage: vi.fn(() => Promise.resolve({ used: 0, limit: 5 })),
+  getUsage: vi.fn(() => Promise.resolve({ textUsed: 0, textLimit: 10, urlUsed: 0, urlLimit: 3, used: 0, limit: 13, tier: 'FREE' })),
 }))
 
 function renderLanding() {

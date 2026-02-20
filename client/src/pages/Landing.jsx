@@ -21,7 +21,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Is it free to use?',
-    a: 'Yes! Free accounts get 5 scans per month. For unlimited scans, URL scanning, and scan history, upgrade to Pro for $9/month.',
+    a: 'Yes! Free accounts get 10 text scans and 3 URL scans per month. For unlimited scans, scan history, and more, upgrade to Pro for $9/month.',
   },
   {
     q: 'Do I need to create an account?',
@@ -142,8 +142,8 @@ function Landing() {
 
           {error === 'MONTHLY_LIMIT_REACHED' ? (
             <div className="mt-6 bg-amber-500/10 border border-amber-500/30 rounded-lg p-6 text-center">
-              <p className="text-amber-300 font-medium mb-2">You've used all 5 free scans this month</p>
-              <p className="text-slate-400 text-sm mb-4">Upgrade to Pro for unlimited scans, URL scanning, and more.</p>
+              <p className="text-amber-300 font-medium mb-2">You've reached your free scan limit this month</p>
+              <p className="text-slate-400 text-sm mb-4">Upgrade to Pro for unlimited scans and more.</p>
               <Link
                 to="/pricing"
                 className="inline-block bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-6 py-2 rounded-lg transition-colors"
@@ -230,7 +230,7 @@ function Landing() {
               </p>
               <ul className="space-y-3 text-slate-300">
                 <li className="flex items-center gap-2">
-                  <span className="text-emerald-400">&#10003;</span> 5 scans per month
+                  <span className="text-emerald-400">&#10003;</span> 10 text + 3 URL scans/month
                 </li>
                 <li className="flex items-center gap-2">
                   <span className="text-emerald-400">&#10003;</span> Text analysis

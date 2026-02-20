@@ -152,13 +152,18 @@ class UsersService {
     startOfMonth.setDate(1);
     startOfMonth.setHours(0, 0, 0, 0);
 
-    return this.prisma.scan.count({
-      where: {
-        userId,
-        createdAt: { gte: startOfMonth },
-        verdict: { not: 'INCONCLUSIVE' },
-      },
-    });
+    const baseWhere = {
+      userId,
+      createdAt: { gte: startOfMonth },
+      verdict: { not: 'INCONCLUSIVE' },
+    };
+
+    const [textUsed, urlUsed] = await Promise.all([
+      this.prisma.scan.count({ where: { ...baseWhere, inputType: 'TEXT' } }),
+      this.prisma.scan.count({ where: { ...baseWhere, inputType: 'URL' } }),
+    ]);
+
+    return { textUsed, urlUsed };
   }
 
   // --- 2FA ---

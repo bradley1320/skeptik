@@ -36,21 +36,17 @@ describe('ScanForm', () => {
     expect(screen.getByText('Analyzing...')).toBeInTheDocument()
   })
 
-  it('disables URL tab for non-pro users', () => {
+  it('allows URL mode for all users', () => {
     render(<ScanForm {...defaultProps} isPro={false} />)
     const urlButton = screen.getByRole('button', { name: /Scan URL/i })
-    expect(urlButton).toBeDisabled()
-  })
-
-  it('allows URL mode for pro users', () => {
-    render(<ScanForm {...defaultProps} isPro={true} />)
-    fireEvent.click(screen.getByRole('button', { name: /Scan URL/i }))
+    expect(urlButton).not.toBeDisabled()
+    fireEvent.click(urlButton)
     expect(screen.getByPlaceholderText(/https:\/\/example.com/)).toBeInTheDocument()
   })
 
   it('validates URL format in URL mode', () => {
     const onScan = vi.fn()
-    const { container } = render(<ScanForm {...defaultProps} onScan={onScan} isPro={true} />)
+    const { container } = render(<ScanForm {...defaultProps} onScan={onScan} />)
     fireEvent.click(screen.getByRole('button', { name: /Scan URL/i }))
     fireEvent.change(screen.getByPlaceholderText(/https:\/\/example.com/), {
       target: { value: 'not-a-url' },
@@ -61,7 +57,8 @@ describe('ScanForm', () => {
   })
 
   it('shows usage indicator when usage data provided', () => {
-    render(<ScanForm {...defaultProps} usage={{ used: 3, limit: 5 }} />)
-    expect(screen.getByText('3/5 scans this month')).toBeInTheDocument()
+    render(<ScanForm {...defaultProps} usage={{ textUsed: 3, textLimit: 10, urlUsed: 1, urlLimit: 3 }} />)
+    expect(screen.getByText('3/10 text')).toBeInTheDocument()
+    expect(screen.getByText('1/3 URL')).toBeInTheDocument()
   })
 })

@@ -78,25 +78,16 @@ function ScanForm({ onScan, isLoading, isPro, usage }) {
         <button
           type="button"
           onClick={() => {
-            if (!isPro) return
             setMode('url')
             setValidationError('')
           }}
-          disabled={!isPro}
           className={`flex-1 py-2.5 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
             mode === 'url'
               ? 'bg-emerald-600 text-white'
-              : !isPro
-                ? 'bg-slate-800 text-slate-600 cursor-not-allowed'
-                : 'bg-slate-800 text-slate-400 hover:text-slate-300'
+              : 'bg-slate-800 text-slate-400 hover:text-slate-300'
           }`}
         >
           Scan URL
-          {!isPro && (
-            <span className="text-[10px] font-bold bg-emerald-600/30 text-emerald-400 px-1.5 py-0.5 rounded">
-              PRO
-            </span>
-          )}
         </button>
       </div>
 
@@ -172,22 +163,37 @@ function ScanForm({ onScan, isLoading, isPro, usage }) {
       </button>
 
       {/* Usage indicator */}
-      {usage && usage.limit != null && (
-        <div className="flex items-center justify-center gap-2 text-xs">
-          <div className="flex-1 max-w-48 h-1.5 bg-slate-700 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all ${
-                usage.used >= usage.limit ? 'bg-red-500' : usage.used >= usage.limit - 1 ? 'bg-amber-500' : 'bg-emerald-500'
-              }`}
-              style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }}
-            />
+      {usage && usage.textLimit != null && (
+        <div className="flex items-center justify-center gap-3 text-xs">
+          <div className="flex items-center gap-1.5">
+            <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  usage.textUsed >= usage.textLimit ? 'bg-red-500' : usage.textUsed >= usage.textLimit - 1 ? 'bg-amber-500' : 'bg-emerald-500'
+                }`}
+                style={{ width: `${Math.min(100, (usage.textUsed / usage.textLimit) * 100)}%` }}
+              />
+            </div>
+            <span className={usage.textUsed >= usage.textLimit ? 'text-red-400' : 'text-slate-500'}>
+              {usage.textUsed}/{usage.textLimit} text
+            </span>
           </div>
-          <span className={usage.used >= usage.limit ? 'text-red-400' : 'text-slate-500'}>
-            {usage.used}/{usage.limit} scans this month
-          </span>
+          <div className="flex items-center gap-1.5">
+            <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  usage.urlUsed >= usage.urlLimit ? 'bg-red-500' : usage.urlUsed >= usage.urlLimit - 1 ? 'bg-amber-500' : 'bg-emerald-500'
+                }`}
+                style={{ width: `${Math.min(100, (usage.urlUsed / usage.urlLimit) * 100)}%` }}
+              />
+            </div>
+            <span className={usage.urlUsed >= usage.urlLimit ? 'text-red-400' : 'text-slate-500'}>
+              {usage.urlUsed}/{usage.urlLimit} URL
+            </span>
+          </div>
         </div>
       )}
-      {usage && usage.limit == null && (
+      {usage && usage.textLimit == null && (
         <p className="text-center text-slate-500 text-xs">Unlimited scans with Pro</p>
       )}
     </form>

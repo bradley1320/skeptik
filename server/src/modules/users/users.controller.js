@@ -109,11 +109,19 @@ async function changePassword(req, res, next) {
 async function getUsage(req, res, next) {
   try {
     const service = getService(req.app.get('prisma'));
-    const used = await service.getMonthlyUsage(req.user.userId);
+    const { textUsed, urlUsed } = await service.getMonthlyUsage(req.user.userId);
     const tier = req.user.tier || 'FREE';
-    const limit = tier === 'PRO' ? null : 5;
 
-    return success(res, { used, limit, tier });
+    return success(res, {
+      textUsed,
+      textLimit: tier === 'PRO' ? null : 10,
+      urlUsed,
+      urlLimit: tier === 'PRO' ? null : 3,
+      // Backwards compat: total used/limit for clients that haven't updated
+      used: textUsed + urlUsed,
+      limit: tier === 'PRO' ? null : 13,
+      tier,
+    });
   } catch (err) {
     next(err);
   }

@@ -4,8 +4,8 @@ import { useAuth } from '../hooks/useAuth'
 import { createCheckoutSession, createPortalSession } from '../services/payments'
 
 const FREE_FEATURES = [
-  '5 scans per month',
-  'Text analysis only',
+  '10 text scans per month',
+  '3 URL scans per month',
   'Basic red flags',
 ]
 

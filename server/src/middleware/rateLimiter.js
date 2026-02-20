@@ -16,6 +16,9 @@ function createAnonymousLimiter() {
   });
 }
 
+const FREE_TEXT_LIMIT = 10;
+const FREE_URL_LIMIT = 3;
+
 function freeTierLimiter() {
   return async (req, res, next) => {
     if (!req.user || req.user.tier === 'PRO') return next();
@@ -25,19 +28,25 @@ function freeTierLimiter() {
     startOfMonth.setDate(1);
     startOfMonth.setHours(0, 0, 0, 0);
 
+    const isUrlScan = !!req.body.url;
+
     try {
       const count = await prisma.scan.count({
         where: {
           userId: req.user.userId,
           createdAt: { gte: startOfMonth },
           verdict: { not: 'INCONCLUSIVE' },
+          inputType: isUrlScan ? 'URL' : 'TEXT',
         },
       });
 
-      if (count >= 5) {
+      const limit = isUrlScan ? FREE_URL_LIMIT : FREE_TEXT_LIMIT;
+      const label = isUrlScan ? 'URL' : 'text';
+
+      if (count >= limit) {
         return res.status(429).json({
           error: 'MONTHLY_LIMIT_REACHED',
-          message: "You've used all 5 free scans this month. Upgrade to Pro for unlimited scans.",
+          message: `You've used all ${limit} free ${label} scans this month. Upgrade to Pro for unlimited scans.`,
           upgradeUrl: '/pricing',
         });
       }
