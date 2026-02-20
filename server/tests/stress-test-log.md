@@ -16,14 +16,14 @@
 
 ### Progression
 
-| Metric | Run 2 (Baseline) | Run 3 | Run 4 | Run 5 (Final) |
-|--------|-----------------|-------|-------|---------------|
-| Scam detection rate | 28.5% (243) | 20.3% (173) | 16.0% (137) | **15.8% (135)** |
-| False positive rate | 12.7% (2,162) | 7.2% (1,228) | 3.3% (554) | **3.0% (517)** |
-| Legit rated as SCAM (0-39) | 442 | 46 | 46 | **9** |
-| Legit correctly safe (80+) | 87.3% | — | 96.7% | **97.0%** |
-| Avg legit score | 89.9 | — | 94.7 | **94.9** |
-| Avg scam score | 80.6 | — | 87.7 | **87.9** |
+| Metric | Run 2 (Baseline) | Run 3 | Run 4 | Run 5 | Run 6 (Final) |
+|--------|-----------------|-------|-------|-------|---------------|
+| Scam detection rate | 28.5% (243) | 20.3% (173) | 16.0% (137) | 15.8% (135) | **16.7% (143)** |
+| False positive rate | 12.7% (2,162) | 7.2% (1,228) | 3.3% (554) | 3.0% (517) | **3.1% (519)** |
+| Legit rated as SCAM (0-39) | 442 | 46 | 46 | 9 | **9** |
+| Legit correctly safe (80+) | 87.3% | — | 96.7% | 97.0% | **96.9%** |
+| Avg legit score | 89.9 | — | 94.7 | 94.9 | **94.9** |
+| Avg scam score | 80.6 | — | 87.7 | 87.9 | **87.5** |
 
 ### Changes Made
 
@@ -46,6 +46,9 @@
 - [x] Further tightened `personal_info_request` — SSN requires requesting verb context, routing number requires requesting verb
 - [x] Further tightened `wire_transfer` — Western Union/MoneyGram now require surrounding payment instruction verbs
 
+**Run 5 → Run 6:**
+- [x] Added `mlm_scheme` rule (medium severity) — combo detection with strong signals (be your own boss, financial freedom, passive/residual income, six figures in X) and weak signals (unlimited earning, build your team, leads provided, no cold calling, uncapped commission, set your own hours). Fires on 1+ strong OR 2+ total. Caught 8 additional scams with only 2 new FPs.
+
 ### Key Findings
 
 1. **~80% of scams in this dataset are indistinguishable from legit postings** — impersonated/copied content with no keyword red flags. No rule-based system can catch these.
@@ -57,6 +60,6 @@
 ### Remaining Gaps
 
 - **Impersonation scams** — copied real company listings (~680 scams) are undetectable without external verification (company API, domain checks)
-- **MLM/commission scheme detection** — "earn $X/month commission", "build your team", "groom into management" patterns not yet detected
+- ~~MLM/commission scheme detection~~ — DONE (Run 6)
 - **Template/placeholder detection** — "[Insert title]" template text not flagged
 - **9 legit listings still at score 0** — remaining critical rule edge cases

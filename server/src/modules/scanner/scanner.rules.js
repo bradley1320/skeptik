@@ -468,6 +468,58 @@ const rules = [
     },
   },
 
+  // ── NEW: MLM / commission scheme ──────────────────────────────────────────
+  {
+    id: 'mlm_scheme',
+    severity: 'medium',
+    check(text) {
+      // Strong signals — almost always MLM/scam
+      const strongPatterns = [
+        /\bbe\s+your\s+own\s+boss\b/i,
+        /\bfinancial\s+freedom\b/i,
+        /\bresidual\s+income\b/i,
+        /\bpassive\s+income\b/i,
+        /\bgroom\b[^.]{0,40}\bmanagement\b/i,
+        /\b(?:six|6)\s+figures?\s+(?:in|within|your\s+first)\b/i,
+      ];
+
+      // Weaker signals — common in MLM but also appear in legit sales jobs
+      const weakPatterns = [
+        /\bunlimited\s+(?:earning|income)\s+potential\b/i,
+        /\bbuild\s+(?:your|a|the)\s+(?:own\s+)?(?:team|staff|business)\b/i,
+        /\bleads?\s+(?:are\s+)?provided\b/i,
+        /\bno\s+cold\s+call/i,
+        /\buncapped\s+(?:commission|earning|income)\b/i,
+        /\bset\s+your\s+own\s+(?:hours|schedule)\b/i,
+      ];
+
+      const strongHits = [];
+      for (const p of strongPatterns) {
+        const m = text.match(p);
+        if (m) strongHits.push(m[0]);
+      }
+      const weakHits = [];
+      for (const p of weakPatterns) {
+        const m = text.match(p);
+        if (m) weakHits.push(m[0]);
+      }
+
+      const allHits = [...strongHits, ...weakHits];
+
+      // Fire if: 1+ strong signal, OR 2+ total signals
+      if (strongHits.length >= 1 || allHits.length >= 2) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description: `MLM/commission scheme language detected: "${allHits.slice(0, 3).join('", "')}"`,
+          evidence: allHits.join('; '),
+        };
+      }
+
+      return null;
+    },
+  },
+
   // ── NEW: Aggregator / middleman job posting ──────────────────────────────
   {
     id: 'aggregator_middleman',
