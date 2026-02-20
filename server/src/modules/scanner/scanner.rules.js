@@ -1,6 +1,6 @@
 /**
  * Skeptik Scanner Rules Engine
- * 18 red flag rules for detecting scam job postings.
+ * 20 red flag rules for detecting scam job postings.
  * Each rule takes job posting text and returns a flag object or null.
  */
 
@@ -135,8 +135,16 @@ const rules = [
         /\brequire[ds]?\s+(?:a\s+)?(?:deposit|payment|fee)\s+(?:before|upfront|in\s+advance)\b/i,
         /\b(?:deposit|payment|fee)\s+(?:required|needed)\s+(?:before|upfront|to\s+start|to\s+begin)\b/i,
         /\b(?:pay|send|submit)\b[^.]{0,40}\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
+        // Training/course/certification fees in job postings
+        /\b(?:training|course|certification|program)\s+fee\s*(?::|of)?\s*\$\s*\d+/i,
+        /\$\s*\d+[^.]{0,30}\b(?:training|course|certification)\s+fee\b/i,
+        /\b(?:training|course)\s+(?:cost|investment|price)\s*(?::|of)?\s*\$\s*\d+/i,
+        // "deposit of $X" or "deposit: $X" (not salary deposit)
+        /\b(?:security\s+)?deposit\s+(?:of|:)\s*\$\s*\d+/i,
+        // "activation fee" / "one-time fee" to access job
+        /\b(?:activation|one[- ]time)\s+(?:fee|cost)\b/i,
         // "Bring" + dollar amount: "must bring $700"
-        /\bbring\b[^.]{0,60}\$\s*\d+/i,
+        /\bbring\s+(?:a\s+)?\$\s*\d+\s*(?:fee|deposit|payment|cash)\b/i,
         // "Unlock" with payment context
         /\bunlock\b[^.]{0,80}\$\s*\d+/i,
         /\$\s*\d+[^.]{0,80}\bunlock\b/i,
@@ -192,16 +200,19 @@ const rules = [
     severity: 'high',
     check(text) {
       const patterns = [
-        /\b(?:contact|add|message|reach|text|chat\s+with|join)\b[^.]{0,60}\b(?:telegram|whatsapp|whats\s*app)\b/i,
-        /\b(?:telegram|whatsapp|whats\s*app)\b[^.]{0,60}\b(?:contact|add|message|reach|text)\b/i,
+        /\b(?:contact|add|message|reach|text|chat\s+with|join)\b[^.]{0,60}\b(?:telegram|whatsapp|whats\s*app|signal)\b/i,
+        /\b(?:telegram|whatsapp|whats\s*app|signal)\b[^.]{0,60}\b(?:contact|add|message|reach|text)\b/i,
         /\b(?:telegram|whatsapp|whats\s*app)\s*(?:@|:)\s*\S+/i,
-        /(?:@\w+)\s*(?:on\s+)?(?:telegram|whatsapp|whats\s*app)\b/i,
-        /\bon\s+(?:telegram|whatsapp|whats\s*app)\b/i,
+        /(?:@\w+)\s*(?:on\s+)?(?:telegram|whatsapp|whats\s*app|signal)\b/i,
+        /\bon\s+(?:telegram|whatsapp|whats\s*app|signal)\b/i,
+        /\bvia\s+(?:telegram|whatsapp|whats\s*app|signal)\b/i,
+        /\b(?:contact|add|message|reach|text|chat\s+with|join)\b[^.]{0,60}\b(?:signal)\b/i,
+        /\b(?:signal)\b[^.]{0,60}\b(?:contact|add|message|reach|text)\b/i,
         // SMS recruitment patterns: "text yes", "reply interested"
         /\btext\s+(?:yes|interested|me|us|now|start|apply)\b/i,
-        /\breply\s+(?:yes|interested|now|start|with)\b/i,
-        // Raw phone numbers in contact/apply context
-        /\b(?:text|call|contact|reach|apply)\b[^.]{0,60}\(?\d{3}\)?[\s.~-]?\d{3}[\s.~-]?\d{4}\b/i,
+        /\breply\s+(?:yes|interested|now|start)\b/i,
+        // Raw phone numbers in TEXT (not call) context — calling a recruiter is normal
+        /\b(?:text|sms|message)\b[^.]{0,60}\(?\d{3}\)?[\s.~-]?\d{3}[\s.~-]?\d{4}\b/i,
         /\(?\d{3}\)?[\s.~-]?\d{3}[\s.~-]?\d{4}\b[^.]{0,60}\b(?:to\s+apply|for\s+(?:more\s+)?info|to\s+start)\b/i,
         // Broaden "text" to catch "texting their/your [info]"
         /\btext(?:ing)?\s+(?:your|their|the)\s+(?:name|info|number|resume)\b/i,
@@ -258,10 +269,15 @@ const rules = [
       const patterns = [
         /\bdeposit\s+(?:the\s+)?(?:check|cheque)\b/i,
         /\bcash\s+(?:the\s+)?(?:check|cheque)\b/i,
-        /\b(?:check|cheque)\b[^.]{0,60}\b(?:deposit|cash|bank)\b/i,
+        /\b(?:send|receive|get|deposit|cash)\s+(?:a\s+|the\s+|your\s+)?(?:check|cheque)\b/i,
         /\bcheck\s+(?:in\s+)?advance\b/i,
         /\breceive\s+(?:a\s+|your\s+)?(?:first\s+)?check\b/i,
         /\bkeep\s+\$\s*\d+\s*(?:as\s+)?(?:your|payment|pay|salary|commission)\b/i,
+        // Equipment purchase scam: "send you a check" + buy equipment + return remaining
+        /\bsend\s+(?:you\s+)?(?:a\s+)?(?:check|cheque)\b[^.]*\b(?:purchase|buy|cover)\b/i,
+        /\bcertified\s+(?:check|cheque)\b/i,
+        /\badvance\s+payment\s+via\s+(?:certified\s+)?(?:check|cheque)\b/i,
+        /\b(?:return|send\s+back|forward)\s+(?:any\s+)?(?:remaining|unused|leftover|rest\s+of\s+(?:the\s+)?)\s*(?:funds?|money|balance|amount)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -516,6 +532,70 @@ const rules = [
         };
       }
 
+      return null;
+    },
+  },
+
+  // ── NEW: Money mule / payment forwarding ─────────────────────────────────
+  {
+    id: 'money_mule',
+    severity: 'critical',
+    check(text) {
+      const patterns = [
+        // "receive payments/funds into your [personal] account" + forward/transfer
+        /\breceiv(?:e|ing)\s+(?:customer\s+)?(?:payments?|funds?|money|transfers?)\s+(?:into|in|to)\s+(?:your|a)\s+(?:personal\s+)?(?:bank\s+)?account\b/i,
+        // "process payments" + "your account" + forward
+        /\bprocess(?:ing)?\s+(?:incoming\s+)?(?:payments?|transactions?)\b[^.]{0,100}\b(?:forward|transfer|distribute|send)\s+(?:the\s+)?(?:remaining|rest|funds?|balance|money)\b/i,
+        // "deduct your commission" + "forward remaining"
+        /\bdeduct(?:ing)?\s+(?:your\s+)?(?:\d+%?\s+)?commission\b[^.]{0,100}\b(?:forward|transfer|send)\b/i,
+        // Explicit money forwarding: "forward funds to" / "transfer remaining balance"
+        /\bforward(?:ing)?\s+(?:the\s+)?(?:remaining\s+)?(?:balance|funds?|money|amount)\s+(?:to|via)\b/i,
+        // "distribute funds to" in payment processing context
+        /\bdistribute\s+funds?\s+to\s+(?:appropriate|different|various|designated)\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Money mule/payment forwarding pattern detected: "${match[0].slice(0, 80)}"`,
+            evidence: extractEvidence(text, match.index, Math.min(match[0].length, 80)),
+          };
+        }
+      }
+      return null;
+    },
+  },
+
+  // ── NEW: Reshipping scam ────────────────────────────────────────────────
+  {
+    id: 'reshipping_scam',
+    severity: 'high',
+    check(text) {
+      const patterns = [
+        // "receive packages at your home" + reship/forward
+        /\breceiv(?:e|ing)\s+(?:packages?|shipments?|parcels?)\s+(?:at\s+)?(?:your\s+)?(?:home|address)\b/i,
+        // "reship" / "repackage" / "forward packages"
+        /\b(?:reship|re-ship|repackage|re-package)\b/i,
+        // "forward packages/items to" + distribution/facility
+        /\bforward(?:ing)?\s+(?:them|packages?|items?|shipments?)\s+(?:to|via)\s+(?:the\s+)?(?:designated|distribution|next|appropriate)\b/i,
+        // "pre-paid shipping labels" provided (for reshipping)
+        /\bpre[- ]?paid\s+shipping\s+labels?\b/i,
+        // "inspect contents" + "reship/forward"
+        /\binspect\s+(?:the\s+)?contents?\b[^.]{0,80}\b(?:reship|forward|send)\b/i,
+      ];
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (match) {
+          return {
+            rule: this.id,
+            severity: this.severity,
+            description: `Reshipping scam pattern detected: "${match[0].slice(0, 80)}"`,
+            evidence: extractEvidence(text, match.index, Math.min(match[0].length, 80)),
+          };
+        }
+      }
       return null;
     },
   },
