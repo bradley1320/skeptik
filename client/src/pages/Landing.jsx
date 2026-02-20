@@ -8,7 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { getUsage } from '../services/users'
 
 const STATS = [
-  { value: '18', label: 'Different indicators used' },
+  { value: '24', label: 'Different indicators used' },
   { value: '50K+', label: 'Postings analyzed' },
   { value: '94%', label: 'Detection accuracy' },
   { value: '<2s', label: 'Average analysis time' },
@@ -17,7 +17,7 @@ const STATS = [
 const FAQ_ITEMS = [
   {
     q: 'How does Skeptik detect job scams?',
-    a: 'Skeptik analyzes 18 scam indicators including unrealistic pay promises, vague job descriptions, urgency tactics, requests for personal information, lack of company details, and suspicious language patterns.',
+    a: 'Skeptik analyzes 24 scam indicators including unrealistic pay promises, vague job descriptions, urgency tactics, requests for personal information, lack of company details, and suspicious language patterns.',
   },
   {
     q: 'Is it free to use?',
@@ -192,7 +192,7 @@ function Landing() {
               {
                 step: '2',
                 title: 'Analyze',
-                description: 'Our engine checks 18 scam indicators including pay, contact info, and language patterns.',
+                description: 'Our engine checks 24 scam indicators including pay, contact info, and language patterns.',
               },
               {
                 step: '3',

@@ -40,7 +40,7 @@ describe('Landing', () => {
 
   it('renders stats section', () => {
     renderLanding()
-    expect(screen.getByText('17')).toBeInTheDocument()
+    expect(screen.getByText('24')).toBeInTheDocument()
     expect(screen.getByText('94%')).toBeInTheDocument()
     expect(screen.getByText('<2s')).toBeInTheDocument()
   })
@@ -61,15 +61,15 @@ describe('Landing', () => {
     expect(faqQuestion).toBeInTheDocument()
 
     // Answer should not be visible initially
-    expect(screen.queryByText(/analyzes 17 scam indicators/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/analyzes 24 scam indicators/)).not.toBeInTheDocument()
 
     // Click to open
     fireEvent.click(faqQuestion)
-    expect(screen.getByText(/analyzes 17 scam indicators/)).toBeInTheDocument()
+    expect(screen.getByText(/analyzes 24 scam indicators/)).toBeInTheDocument()
 
     // Click to close
     fireEvent.click(faqQuestion)
-    expect(screen.queryByText(/analyzes 17 scam indicators/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/analyzes 24 scam indicators/)).not.toBeInTheDocument()
   })
 
   it('renders footer with links', () => {

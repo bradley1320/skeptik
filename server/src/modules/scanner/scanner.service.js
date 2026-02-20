@@ -4,6 +4,7 @@
  */
 
 const { rules } = require('./scanner.rules');
+const { heuristics } = require('./scanner.heuristics');
 
 const SEVERITY_DEDUCTIONS = {
   low: 5,
@@ -29,10 +30,11 @@ class ScannerService {
       throw new Error(`Text exceeds maximum length of ${MAX_TEXT_LENGTH} characters`);
     }
 
-    // Run all rules against text
+    // Run all rules and heuristics against text
+    const allChecks = [...rules, ...heuristics];
     const flags = [];
-    for (const rule of rules) {
-      const result = rule.check(text);
+    for (const check of allChecks) {
+      const result = check.check(text);
       if (result) {
         flags.push(result);
       }
@@ -49,6 +51,7 @@ class ScannerService {
         inputType: 'text',
         analyzedAt: new Date().toISOString(),
         rulesChecked: rules.length,
+        heuristicsChecked: heuristics.length,
         flagsFound: flags.length,
       },
     };

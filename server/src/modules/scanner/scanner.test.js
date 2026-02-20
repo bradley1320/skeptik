@@ -17,6 +17,7 @@ jest.mock('dns', () => {
 });
 
 const { rules } = require('./scanner.rules');
+const { heuristics } = require('./scanner.heuristics');
 const { ScannerService } = require('./scanner.service');
 const { scrapeUrl } = require('./scanner.scraper');
 
@@ -739,6 +740,85 @@ describe('URL Scraper - SSRF Protection', () => {
     const result = await scrapeUrl('not-a-url');
     expect(result.success).toBe(false);
     expect(result.error).toBe('INVALID_URL');
+  });
+});
+
+describe('Heuristics Engine', () => {
+  test('short_posting fires on terse scam text', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
+    const flag = result.flags.find((f) => f.rule === 'short_posting');
+    expect(flag).toBeDefined();
+    expect(flag.severity).toBe('low');
+  });
+
+  test('no_company_identifier fires on posting with no company info', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
+    const flag = result.flags.find((f) => f.rule === 'no_company_identifier');
+    expect(flag).toBeDefined();
+  });
+
+  test('no_job_duties fires on posting with no duty descriptions', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
+    const flag = result.flags.find((f) => f.rule === 'no_job_duties');
+    expect(flag).toBeDefined();
+  });
+
+  test('compensation_focus fires on money-heavy posting', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
+    const flag = result.flags.find((f) => f.rule === 'compensation_focus');
+    expect(flag).toBeDefined();
+  });
+
+  test('no_location fires on posting with no location info', () => {
+    const result = scanner.analyzeText(SCAM_PERSONAL_INFO);
+    const flag = result.flags.find((f) => f.rule === 'no_location');
+    expect(flag).toBeDefined();
+  });
+
+  test('list_of_requirements_absent fires on posting with no requirements', () => {
+    const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
+    const flag = result.flags.find((f) => f.rule === 'list_of_requirements_absent');
+    expect(flag).toBeDefined();
+  });
+
+  test('no heuristics fire on legit software engineer posting', () => {
+    const result = scanner.analyzeText(LEGIT_SOFTWARE_ENGINEER);
+    const heuristicFlags = result.flags.filter((f) =>
+      ['short_posting', 'no_company_identifier', 'no_job_duties', 'compensation_focus', 'no_location', 'list_of_requirements_absent'].includes(f.rule)
+    );
+    expect(heuristicFlags).toHaveLength(0);
+  });
+
+  test('no heuristics fire on any legit fixture', () => {
+    const legitPostings = [
+      { name: 'LEGIT_SOFTWARE_ENGINEER', text: LEGIT_SOFTWARE_ENGINEER },
+      { name: 'LEGIT_MARKETING_MANAGER', text: LEGIT_MARKETING_MANAGER },
+      { name: 'LEGIT_ENTRY_LEVEL', text: LEGIT_ENTRY_LEVEL },
+      { name: 'LEGIT_REMOTE', text: LEGIT_REMOTE },
+      { name: 'LEGIT_PART_TIME', text: LEGIT_PART_TIME },
+      { name: 'LEGIT_HEALTHCARE', text: LEGIT_HEALTHCARE },
+      { name: 'LEGIT_RETAIL', text: LEGIT_RETAIL },
+      { name: 'LEGIT_GOVERNMENT', text: LEGIT_GOVERNMENT },
+      { name: 'LEGIT_STARTUP', text: LEGIT_STARTUP },
+      { name: 'LEGIT_CONTRACT', text: LEGIT_CONTRACT },
+    ];
+
+    const heuristicIds = ['short_posting', 'no_company_identifier', 'no_job_duties', 'compensation_focus', 'no_location', 'list_of_requirements_absent'];
+
+    for (const { name, text } of legitPostings) {
+      const result = scanner.analyzeText(text);
+      const heuristicFlags = result.flags.filter((f) => heuristicIds.includes(f.rule));
+      if (heuristicFlags.length > 0) {
+        console.log(`Heuristic false positive on ${name}:`, heuristicFlags.map(f => f.rule));
+      }
+      expect(heuristicFlags).toHaveLength(0);
+    }
+  });
+
+  test('metadata includes heuristicsChecked count', () => {
+    const result = scanner.analyzeText(LEGIT_SOFTWARE_ENGINEER);
+    expect(result.metadata.heuristicsChecked).toBe(heuristics.length);
+    expect(result.metadata.heuristicsChecked).toBe(6);
   });
 });
 

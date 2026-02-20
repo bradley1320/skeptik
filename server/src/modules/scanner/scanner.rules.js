@@ -101,6 +101,10 @@ const rules = [
         /\b(?:passport|driver'?s?\s+licen[cs]e)\b[^.]{0,120}\b(?:send|provide|submit|share|give|copy|upload)\b/i,
         /\bcopy\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e|photo\s+id)\b/i,
         /\bphoto\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e)\b/i,
+        // Phone/name harvesting in job postings
+        /\b(?:send|provide|submit|share|include|give)\b[^.]{0,80}\b(?:phone|mobile|cell)\s*(?:number|#|no\.?)?\b/i,
+        /\b(?:phone|mobile|cell)\s*(?:number|#|no\.?)\b[^.]{0,80}\b(?:send|provide|submit|share|include|text|comment)\b/i,
+        /\bcomment\s+(?:below\s+)?(?:with\s+)?your\s+(?:name|phone|number)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -201,6 +205,15 @@ const rules = [
         // SMS recruitment patterns: "text yes", "reply interested"
         /\btext\s+(?:yes|interested|me|us|now|start|apply)\b/i,
         /\breply\s+(?:yes|interested|now|start|with)\b/i,
+        // Raw phone numbers in contact/apply context
+        /\b(?:text|call|contact|reach|apply)\b[^.]{0,60}\(?\d{3}\)?[\s.~-]?\d{3}[\s.~-]?\d{4}\b/i,
+        /\(?\d{3}\)?[\s.~-]?\d{3}[\s.~-]?\d{4}\b[^.]{0,60}\b(?:to\s+apply|for\s+(?:more\s+)?info|to\s+start)\b/i,
+        // Broaden "text" to catch "texting their/your [info]"
+        /\btext(?:ing)?\s+(?:your|their|the)\s+(?:name|info|number|resume)\b/i,
+        // "Send a direct message"
+        /\bsend\s+(?:a\s+)?(?:direct\s+)?message\b/i,
+        // "DM" patterns
+        /\b(?:DM|direct\s+message)\s+(?:us|me|for)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -333,6 +346,8 @@ const rules = [
         /\bwell[- ]known\s+(?:company|organization|firm)\b/i,
         /\breputable\s+(?:company|organization|firm)\b/i,
         /\bour\s+company\b(?![^.]*(?:inc|llc|ltd|corp|\.com))/i,
+        /\bour\s+(?:\w+\s+)?team\b(?![^.]*(?:inc|llc|ltd|corp|\.com))/i,
+        /\bjoin\s+(?:our|the|a)\s+(?:\w+\s+)?team\b(?![^.]*(?:inc|llc|ltd|corp|\.com))/i,
         /\bmajor\s+(?:company|corporation|firm)\b/i,
         /\binternational\s+(?:company|organization|firm)\b/i,
       ];
@@ -408,7 +423,7 @@ const rules = [
           text
         );
       const hasNoExperience =
-        /\bno\s+experience\s+(?:needed|required|necessary)\b|\bno\s+experience\b|\bno\s+skills?\s+(?:needed|required)\b/i.test(
+        /\bno\s+(?:\w+\s+)?experience\s*(?:needed|required|necessary)?\b|\bno\s+skills?\s+(?:needed|required)\b/i.test(
           text
         );
 
@@ -495,6 +510,12 @@ const rules = [
       const emojiCount = (text.match(emojiPattern) || []).length;
       if (emojiCount > 5) {
         issues.push(`${emojiCount} emojis`);
+      }
+
+      // Check excessive hashtags (common in scam postings)
+      const hashtagCount = (text.match(/#\w+/g) || []).length;
+      if (hashtagCount > 3) {
+        issues.push(`${hashtagCount} hashtags`);
       }
 
       if (issues.length > 0) {
