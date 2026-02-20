@@ -3,7 +3,7 @@ import { useState } from 'react'
 const MAX_LENGTH = 50000
 const WARN_LENGTH = 45000
 
-function ScanForm({ onScan, isLoading, isPro, usage }) {
+function ScanForm({ onScan, isLoading, usage }) {
   const [mode, setMode] = useState('text')
   const [text, setText] = useState('')
   const [url, setUrl] = useState('')

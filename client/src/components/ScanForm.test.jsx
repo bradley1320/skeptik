@@ -6,7 +6,6 @@ describe('ScanForm', () => {
   const defaultProps = {
     onScan: vi.fn(),
     isLoading: false,
-    isPro: false,
     usage: null,
   }
 
@@ -37,7 +36,7 @@ describe('ScanForm', () => {
   })
 
   it('allows URL mode for all users', () => {
-    render(<ScanForm {...defaultProps} isPro={false} />)
+    render(<ScanForm {...defaultProps} />)
     const urlButton = screen.getByRole('button', { name: /Scan URL/i })
     expect(urlButton).not.toBeDisabled()
     fireEvent.click(urlButton)

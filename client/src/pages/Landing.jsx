@@ -68,7 +68,6 @@ function FAQItem({ item }) {
 function Landing() {
   const { result: scanResult, isLoading, error, submitScan, resetScan } = useScan()
   const { user } = useAuth()
-  const isPro = user?.tier?.toUpperCase() === 'PRO'
   const [usage, setUsage] = useState(null)
 
   useEffect(() => {
@@ -137,7 +136,7 @@ function Landing() {
           </h2>
 
           {!scanResult && (
-            <ScanForm onScan={submitScan} isLoading={isLoading} isPro={isPro} usage={usage} />
+            <ScanForm onScan={submitScan} isLoading={isLoading} usage={usage} />
           )}
 
           {error === 'MONTHLY_LIMIT_REACHED' ? (
