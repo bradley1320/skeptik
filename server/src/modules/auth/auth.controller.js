@@ -9,6 +9,14 @@ const COOKIE_OPTIONS = {
   path: '/',
 };
 
+const TRUSTED_DEVICE_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: config.env === 'production',
+  sameSite: 'lax',
+  maxAge: 30 * 24 * 60 * 60 * 1000,
+  path: '/',
+};
+
 function makeController(authService) {
   async function register(req, res, next) {
     try {
@@ -59,7 +67,8 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }
 
-      const result = await authService.login(email, password);
+      const trustedDeviceToken = req.cookies?.trustedDevice;
+      const result = await authService.login(email, password, trustedDeviceToken);
 
       if (result.requires2FA) {
         return success(res, { requires2FA: true, tempToken: result.tempToken });
@@ -99,6 +108,7 @@ function makeController(authService) {
       const refreshToken = req.cookies?.refreshToken;
       await authService.logout(refreshToken);
       res.clearCookie('refreshToken', { path: '/' });
+      res.clearCookie('trustedDevice', { path: '/' });
       return success(res, { message: 'Logged out successfully' });
     } catch (err) {
       next(err);
@@ -214,15 +224,18 @@ function makeController(authService) {
 
   async function verify2FA(req, res, next) {
     try {
-      const { tempToken, code } = req.body;
+      const { tempToken, code, rememberDevice } = req.body;
 
       if (!tempToken || !code) {
         return error(res, 'VALIDATION_ERROR', 'Token and code are required', 400);
       }
 
-      const result = await authService.verify2FA(tempToken, code);
+      const result = await authService.verify2FA(tempToken, code, !!rememberDevice);
 
       res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      if (result.trustedDeviceToken) {
+        res.cookie('trustedDevice', result.trustedDeviceToken, TRUSTED_DEVICE_COOKIE_OPTIONS);
+      }
       return success(res, { user: result.user, accessToken: result.accessToken });
     } catch (err) {
       if (err.code === 'INVALID_TOKEN' || err.code === 'INVALID_CODE') {

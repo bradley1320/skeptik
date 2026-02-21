@@ -10,6 +10,7 @@ const googleClient = config.google.clientId ? new OAuth2Client(config.google.cli
 const SALT_ROUNDS = 12;
 const VERIFY_TOKEN_EXPIRY_HOURS = 24;
 const RESET_TOKEN_EXPIRY_HOURS = 1;
+const TRUSTED_DEVICE_EXPIRY_DAYS = 30;
 
 class AuthService {
   constructor(prisma) {
@@ -51,7 +52,7 @@ class AuthService {
     };
   }
 
-  async login(email, password) {
+  async login(email, password, trustedDeviceToken) {
     const normalizedEmail = email.trim().toLowerCase();
 
     const user = await this.prisma.user.findUnique({
@@ -87,8 +88,23 @@ class AuthService {
       throw err;
     }
 
-    // If 2FA is enabled, issue a short-lived temp token instead of full tokens
+    // If 2FA is enabled, check for a trusted device cookie first
     if (user.twoFactorEnabled) {
+      if (trustedDeviceToken) {
+        const tokenHash = crypto.createHash('sha256').update(trustedDeviceToken).digest('hex');
+        const trusted = await this.prisma.trustedDevice.findFirst({
+          where: { tokenHash, userId: user.id, expiresAt: { gt: new Date() } },
+        });
+        if (trusted) {
+          const tokens = await this._generateTokens(user);
+          return {
+            user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+          };
+        }
+      }
+
       const tempToken = jwt.sign(
         { userId: user.id, purpose: '2fa' },
         config.jwt.twoFactorSecret,
@@ -106,7 +122,7 @@ class AuthService {
     };
   }
 
-  async verify2FA(tempToken, code) {
+  async verify2FA(tempToken, code, rememberDevice) {
     let decoded;
     try {
       decoded = jwt.verify(tempToken, config.jwt.twoFactorSecret, { algorithms: ['HS256'] });
@@ -154,11 +170,26 @@ class AuthService {
 
     const tokens = await this._generateTokens(user);
 
-    return {
+    const result = {
       user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
+
+    if (rememberDevice) {
+      const rawDeviceToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(rawDeviceToken).digest('hex');
+      await this.prisma.trustedDevice.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + TRUSTED_DEVICE_EXPIRY_DAYS * 24 * 60 * 60 * 1000),
+        },
+      });
+      result.trustedDeviceToken = rawDeviceToken;
+    }
+
+    return result;
   }
 
   async googleLogin(idToken) {
@@ -416,13 +447,16 @@ class AuthService {
 
     const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-    // Atomic: update password + revoke all sessions in one transaction
+    // Atomic: update password + revoke all sessions + trusted devices in one transaction
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
         data: { passwordHash, resetToken: null, resetTokenExp: null },
       }),
       this.prisma.refreshToken.deleteMany({
+        where: { userId: user.id },
+      }),
+      this.prisma.trustedDevice.deleteMany({
         where: { userId: user.id },
       }),
     ]);

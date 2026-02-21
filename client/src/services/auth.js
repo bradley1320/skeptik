@@ -20,8 +20,8 @@ export async function googleLogin(credential) {
   return response.data
 }
 
-export async function verify2FA(tempToken, code) {
-  const response = await api.post('/auth/verify-2fa', { tempToken, code })
+export async function verify2FA(tempToken, code, rememberDevice) {
+  const response = await api.post('/auth/verify-2fa', { tempToken, code, rememberDevice })
   return response.data
 }
 

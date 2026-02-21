@@ -145,6 +145,10 @@ class UsersService {
     await this.prisma.refreshToken.deleteMany({
       where: { userId },
     });
+
+    await this.prisma.trustedDevice.deleteMany({
+      where: { userId },
+    });
   }
 
   async getMonthlyUsage(userId) {
@@ -210,6 +214,8 @@ class UsersService {
     if (!isValid) throw Object.assign(new Error('Invalid TOTP code'), { code: 'INVALID_CODE', statusCode: 400 });
 
     await this.prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: false, twoFactorSecret: null } });
+
+    await this.prisma.trustedDevice.deleteMany({ where: { userId } });
   }
 
   // --- Session Management ---
@@ -247,6 +253,9 @@ class UsersService {
       where.NOT = { token: currentToken };
     }
     const result = await this.prisma.refreshToken.deleteMany({ where });
+
+    await this.prisma.trustedDevice.deleteMany({ where: { userId } });
+
     return result.count;
   }
 

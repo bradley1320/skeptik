@@ -28,6 +28,7 @@ export default function Login() {
   const [needs2FA, setNeeds2FA] = useState(false)
   const [tempToken, setTempToken] = useState(null)
   const [totpCode, setTotpCode] = useState('')
+  const [rememberDevice, setRememberDevice] = useState(true)
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || user) return
@@ -105,7 +106,7 @@ export default function Login() {
     setError('')
     setIsLoading(true)
     try {
-      const result = await verify2FA(tempToken, totpCode)
+      const result = await verify2FA(tempToken, totpCode, rememberDevice)
       completeLogin(result.user, result.accessToken)
       navigate('/')
     } catch (err) {
@@ -154,6 +155,16 @@ export default function Login() {
                   autoFocus
                 />
               </div>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberDevice}
+                  onChange={(e) => setRememberDevice(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-600 bg-slate-700 text-emerald-500 focus:ring-emerald-500 focus:ring-offset-0"
+                />
+                <span className="text-sm text-slate-400">Remember this device for 30 days</span>
+              </label>
 
               <button
                 type="submit"

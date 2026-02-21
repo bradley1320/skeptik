@@ -26,15 +26,29 @@ model User {
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 
-  scans         Scan[]
-  subscription  Subscription?
-  refreshTokens RefreshToken[]
+  scans          Scan[]
+  subscription   Subscription?
+  refreshTokens  RefreshToken[]
+  trustedDevices TrustedDevice[]
 }
 
 model RefreshToken {
   id        String   @id @default(cuid())
   token     String   @unique
   userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model TrustedDevice {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
   expiresAt DateTime
   createdAt DateTime @default(now())
 
