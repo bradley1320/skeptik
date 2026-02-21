@@ -45,12 +45,9 @@ class AuthService {
       console.error('Failed to send verification email:', err.message);
     });
 
-    const tokens = await this._generateTokens(user);
-
     return {
-      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      message: 'Account created. Please check your email to verify your account before logging in.',
+      email: user.email,
     };
   }
 
@@ -80,6 +77,13 @@ class AuthService {
       const err = new Error('Invalid email or password');
       err.code = 'INVALID_CREDENTIALS';
       err.statusCode = 401;
+      throw err;
+    }
+
+    if (!user.emailVerified) {
+      const err = new Error('Please verify your email before logging in. Check your inbox for a verification link.');
+      err.code = 'EMAIL_NOT_VERIFIED';
+      err.statusCode = 403;
       throw err;
     }
 

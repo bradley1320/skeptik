@@ -37,8 +37,7 @@ function makeController(authService) {
 
       const result = await authService.register(email, password);
 
-      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
-      return success(res, { user: result.user, accessToken: result.accessToken }, 201);
+      return success(res, { message: result.message, email: result.email }, 201);
     } catch (err) {
       if (err.code === 'EMAIL_EXISTS') {
         return error(res, err.code, err.message, err.statusCode);
@@ -69,7 +68,7 @@ function makeController(authService) {
       res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
       return success(res, { user: result.user, accessToken: result.accessToken });
     } catch (err) {
-      if (err.code === 'INVALID_CREDENTIALS' || err.code === 'GOOGLE_ACCOUNT') {
+      if (err.code === 'INVALID_CREDENTIALS' || err.code === 'GOOGLE_ACCOUNT' || err.code === 'EMAIL_NOT_VERIFIED') {
         return error(res, err.code, err.message, err.statusCode);
       }
       next(err);

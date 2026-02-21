@@ -18,6 +18,7 @@ export default function Signup() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [registered, setRegistered] = useState(false)
   const googleBtnRef = useRef(null)
   const googleCallbackRef = useRef(null)
 
@@ -71,6 +72,37 @@ export default function Signup() {
 
   if (user) return <Navigate to="/" replace />
 
+  if (registered) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 flex items-center justify-center px-4">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-8">
+            <Link to="/" className="inline-flex items-center gap-2">
+              <span className="text-2xl" role="img" aria-label="shield">&#x1F6E1;</span>
+              <span className="text-xl font-bold tracking-tight text-white">Skeptik</span>
+            </Link>
+          </div>
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-8 text-center">
+            <div className="w-14 h-14 bg-emerald-600/20 rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="text-emerald-400 text-2xl">&#10003;</span>
+            </div>
+            <h1 className="text-2xl font-bold text-white mb-3">Check your email</h1>
+            <p className="text-slate-400 text-sm mb-6">
+              We sent a verification link to <span className="text-white font-medium">{email}</span>.
+              Please verify your email before logging in.
+            </p>
+            <Link
+              to="/login"
+              className="inline-block bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
+            >
+              Go to Login
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const validate = () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError('Please enter a valid email address.')
@@ -95,7 +127,7 @@ export default function Signup() {
     setIsLoading(true)
     try {
       await register(email, password)
-      navigate('/')
+      setRegistered(true)
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
     } finally {

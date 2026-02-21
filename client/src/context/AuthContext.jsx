@@ -55,8 +55,7 @@ export function AuthProvider({ children }) {
 
   const handleRegister = async (email, password) => {
     const data = await authService.register(email, password)
-    setUser(data.user)
-    setAccessToken(data.accessToken)
+    // Registration no longer returns tokens — user must verify email first
     setError(null)
     return data
   }

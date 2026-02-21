@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 
 describe('POST /api/auth/register', () => {
-  test('creates user and returns accessToken + sets cookie (201)', async () => {
+  test('creates user and returns verification message (201)', async () => {
     const createdUser = {
       id: 'new-user-id',
       email: 'new@test.com',
@@ -61,20 +61,16 @@ describe('POST /api/auth/register', () => {
     mockPrisma.user.findUnique.mockResolvedValue(null);
     mockPrisma.user.create.mockResolvedValue(createdUser);
 
-    const refreshTokenRecord = { id: 'rt-id-1', token: 'placeholder', userId: createdUser.id };
-    mockPrisma.refreshToken.create.mockResolvedValue(refreshTokenRecord);
-    mockPrisma.refreshToken.update.mockResolvedValue({ ...refreshTokenRecord, token: 'signed-token' });
-
     const res = await request(app)
       .post('/api/auth/register')
       .send({ email: 'new@test.com', password: 'Password123!' });
 
     expect(res.status).toBe(201);
-    expect(res.body).toHaveProperty('accessToken');
-    expect(res.body).toHaveProperty('user');
-    expect(res.body.user.email).toBe('new@test.com');
-    expect(res.headers['set-cookie']).toBeDefined();
-    expect(res.headers['set-cookie'][0]).toMatch(/refreshToken/);
+    expect(res.body).toHaveProperty('message');
+    expect(res.body.email).toBe('new@test.com');
+    // Should NOT return tokens — user must verify email first
+    expect(res.body).not.toHaveProperty('accessToken');
+    expect(res.headers['set-cookie']).toBeUndefined();
   });
 
   test('rejects duplicate email (409 EMAIL_EXISTS)', async () => {
@@ -131,6 +127,7 @@ describe('POST /api/auth/login', () => {
       id: 'user-id-1',
       email: 'login@test.com',
       tier: 'FREE',
+      emailVerified: true,
       passwordHash: '$2b$12$hashedpassword',
       createdAt: new Date().toISOString(),
     };
@@ -150,6 +147,23 @@ describe('POST /api/auth/login', () => {
     expect(res.body).toHaveProperty('accessToken');
     expect(res.body).toHaveProperty('user');
     expect(res.headers['set-cookie']).toBeDefined();
+  });
+
+  test('rejects unverified email (403 EMAIL_NOT_VERIFIED)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-id-1',
+      email: 'login@test.com',
+      emailVerified: false,
+      passwordHash: '$2b$12$hashedpassword',
+    });
+    bcrypt.compare.mockResolvedValue(true);
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'login@test.com', password: 'Password123!' });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('EMAIL_NOT_VERIFIED');
   });
 
   test('rejects invalid credentials (401 INVALID_CREDENTIALS)', async () => {

@@ -9,6 +9,7 @@ const ERROR_MESSAGES = {
   INVALID_CREDENTIALS: 'Invalid email or password.',
   GOOGLE_ACCOUNT: 'This account uses Google sign-in. Please use the Google button to log in.',
   EMAIL_EXISTS_LOCAL: 'An account with this email already exists. Please log in with your password.',
+  EMAIL_NOT_VERIFIED: 'Please verify your email before logging in. Check your inbox for a verification link.',
   INVALID_CODE: 'Invalid verification code. Please try again.',
   UNKNOWN_ERROR: 'Something went wrong. Please try again.',
 }
