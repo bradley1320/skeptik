@@ -10,7 +10,6 @@ const rules = [
     severity: 'medium',
     check(text) {
       const patterns = [
-        /\bapply\s+now\b/i,
         /\bstart\s+today\b/i,
         /\blimited\s+time\b/i,
         /\bact\s+fast\b/i,
