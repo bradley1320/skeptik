@@ -1,21 +1,3 @@
-const rateLimit = require('express-rate-limit');
-
-function createAnonymousLimiter() {
-  return rateLimit({
-    windowMs: 24 * 60 * 60 * 1000, // 1 day
-    max: 3,
-    keyGenerator: (req) => req.ip,
-    handler: (req, res) => {
-      res.status(429).json({
-        error: 'RATE_LIMITED',
-        message: 'Anonymous users are limited to 3 scans per day. Create a free account for more.',
-      });
-    },
-    standardHeaders: true,
-    legacyHeaders: false,
-  });
-}
-
 const FREE_TEXT_LIMIT = 10;
 const FREE_URL_LIMIT = 3;
 
@@ -59,12 +41,8 @@ function freeTierLimiter() {
 }
 
 function scanRateLimiter() {
-  const anonLimiter = createAnonymousLimiter();
   const freeLimit = freeTierLimiter();
   return async (req, res, next) => {
-    if (!req.user) {
-      return anonLimiter(req, res, next);
-    }
     if (req.user.tier === 'PRO') {
       const prisma = req.app.get('prisma');
       const user = await prisma.user.findUnique({
@@ -87,4 +65,4 @@ function scanRateLimiter() {
   };
 }
 
-module.exports = { createAnonymousLimiter, freeTierLimiter, scanRateLimiter };
+module.exports = { freeTierLimiter, scanRateLimiter };

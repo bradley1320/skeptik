@@ -149,31 +149,4 @@ describe('scanRateLimiter', () => {
     expect(res2.status).toBe(429);
     expect(res2.body.error).toBe('MONTHLY_LIMIT_REACHED');
   });
-
-  test('anonymous user gets routed to anonymousLimiter', async () => {
-    const testApp = express();
-    testApp.use(express.json());
-
-    testApp.set('prisma', mockPrisma);
-
-    const middleware = scanRateLimiter();
-
-    testApp.post('/test', (req, res, next) => {
-      // No req.user = anonymous
-      next();
-    }, middleware, (req, res) => {
-      res.json({ ok: true });
-    });
-
-    // First 3 requests should succeed
-    for (let i = 0; i < 3; i++) {
-      const res = await request(testApp).post('/test').send({});
-      expect(res.status).toBe(200);
-    }
-
-    // 4th request should be rate limited
-    const res = await request(testApp).post('/test').send({});
-    expect(res.status).toBe(429);
-    expect(res.body.error).toBe('RATE_LIMITED');
-  });
 });

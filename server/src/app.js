@@ -56,11 +56,14 @@ app.use(cookieParser());
 // Make prisma accessible via req.app.get('prisma')
 app.set('prisma', prisma);
 
+// Trust Railway reverse proxy
+app.set('trust proxy', 1);
+
 // Health check
 app.get('/api/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok', corsOrigins: allowedOrigins });
+    res.json({ status: 'ok' });
   } catch {
     res.status(503).json({ status: 'error' });
   }

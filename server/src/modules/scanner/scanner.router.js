@@ -1,12 +1,12 @@
 const router = require('express').Router();
-const { optionalAuth } = require('../../middleware/optionalAuth');
 const authenticate = require('../../middleware/authenticate');
+const requireVerified = require('../../middleware/requireVerified');
 const { scanRateLimiter } = require('../../middleware/rateLimiter');
 const controller = require('./scanner.controller');
 
 const limiter = scanRateLimiter();
 
-router.post('/', optionalAuth, limiter, controller.scanAnonymous);
-router.post('/pro', authenticate, limiter, controller.scanPro);
+router.post('/', authenticate, requireVerified, limiter, controller.scanAnonymous);
+router.post('/pro', authenticate, requireVerified, limiter, controller.scanPro);
 
 module.exports = router;

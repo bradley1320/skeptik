@@ -25,7 +25,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Do I need to create an account?',
-    a: 'No. You can scan job postings without an account. Creating an account unlocks scan history, sharing, and analytics.',
+    a: 'Yes — a free account is required to scan. This helps us prevent abuse and lets you access your scan history, sharing, and analytics.',
   },
   {
     q: 'What types of scams can it detect?',
@@ -93,7 +93,7 @@ function Landing() {
           </h1>
           <p className="text-lg md:text-xl text-slate-300 max-w-2xl mx-auto mb-10">
             Paste any job listing and get an instant trust score with itemized
-            red flags. Free, no account required.
+            red flags. Free with a verified account.
           </p>
           <div className="flex items-center justify-center gap-4">
             <a
@@ -135,8 +135,31 @@ function Landing() {
             Analyze a Job Posting
           </h2>
 
-          {!scanResult && (
-            <ScanForm onScan={submitScan} isLoading={isLoading} usage={usage} />
+          {!scanResult && !user && (
+            <div className="bg-slate-800 border border-slate-700 rounded-lg p-8 text-center">
+              <p className="text-slate-200 font-medium mb-2">Sign up or log in to scan job postings</p>
+              <p className="text-slate-400 text-sm mb-6">
+                Create a free account to start analyzing job listings for scam indicators.
+              </p>
+              <div className="flex items-center justify-center gap-4">
+                <Link
+                  to="/signup"
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
+                >
+                  Sign Up Free
+                </Link>
+                <Link
+                  to="/login"
+                  className="border border-slate-600 hover:border-slate-500 text-slate-300 hover:text-white font-medium px-6 py-2.5 rounded-lg transition-colors"
+                >
+                  Log In
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {!scanResult && user && (
+            <ScanForm onScan={submitScan} isLoading={isLoading} usage={usage} user={user} />
           )}
 
           {error === 'MONTHLY_LIMIT_REACHED' ? (

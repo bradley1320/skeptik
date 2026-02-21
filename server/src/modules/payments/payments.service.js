@@ -37,7 +37,6 @@ class PaymentsService {
 
   async createCheckoutSession(userId) {
     console.log(`[CHECKOUT] Starting for user ${userId}`);
-    console.log(`[CHECKOUT] Stripe key prefix: ${config.stripe.secretKey?.substring(0, 8)}`);
 
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) {

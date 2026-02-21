@@ -26,24 +26,19 @@ async function scanAnonymous(req, res, next) {
 
     const result = scanner.analyzeText(sanitizedText);
 
-    // If user is authenticated (via optionalAuth), save scan to DB
-    if (req.user) {
-      const prisma = req.app.get('prisma');
-      await prisma.scan.create({
-        data: {
-          userId: req.user.userId,
-          inputType: 'TEXT',
-          inputText: sanitizedText,
-          inputUrl: null,
-          trustScore: result.trustScore,
-          verdict: result.verdict.toUpperCase(),
-          flags: result.flags,
-          metadata: result.metadata,
-        },
-      });
-
-
-    }
+    const prisma = req.app.get('prisma');
+    await prisma.scan.create({
+      data: {
+        userId: req.user.userId,
+        inputType: 'TEXT',
+        inputText: sanitizedText,
+        inputUrl: null,
+        trustScore: result.trustScore,
+        verdict: result.verdict.toUpperCase(),
+        flags: result.flags,
+        metadata: result.metadata,
+      },
+    });
 
     return success(res, result);
   } catch (err) {
@@ -271,6 +266,15 @@ async function getAnalytics(req, res, next) {
   }
 }
 
+function csvSanitize(value) {
+  if (typeof value !== 'string') return value;
+  // Prevent CSV injection: prefix formula-triggering characters with a single quote
+  if (/^[=+@\-]/.test(value)) {
+    return "'" + value;
+  }
+  return value;
+}
+
 async function exportScans(req, res, next) {
   try {
     const prisma = req.app.get('prisma');
@@ -291,13 +295,13 @@ async function exportScans(req, res, next) {
 
     const csvHeader = 'Date,Input Type,URL,Verdict,Trust Score,Flags\n';
     const csvRows = scans.map((scan) => {
-      const date = scan.createdAt.toISOString().split('T')[0];
-      const inputType = scan.inputType;
-      const url = scan.inputUrl ? `"${scan.inputUrl.replace(/"/g, '""')}"` : '';
-      const verdict = scan.verdict;
+      const date = csvSanitize(scan.createdAt.toISOString().split('T')[0]);
+      const inputType = csvSanitize(scan.inputType);
+      const url = scan.inputUrl ? `"${csvSanitize(scan.inputUrl).replace(/"/g, '""')}"` : '';
+      const verdict = csvSanitize(scan.verdict);
       const score = scan.trustScore;
       const flagsSummary = Array.isArray(scan.flags)
-        ? `"${scan.flags.map((f) => f.description || f.rule || '').join('; ').replace(/"/g, '""')}"`
+        ? `"${csvSanitize(scan.flags.map((f) => f.description || f.rule || '').join('; ')).replace(/"/g, '""')}"`
         : '';
       return `${date},${inputType},${url},${verdict},${score},${flagsSummary}`;
     }).join('\n');

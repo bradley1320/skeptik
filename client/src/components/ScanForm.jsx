@@ -1,13 +1,48 @@
 import { useState } from 'react'
+import { resendVerification } from '../services/auth'
 
 const MAX_LENGTH = 50000
 const WARN_LENGTH = 45000
 
-function ScanForm({ onScan, isLoading, usage }) {
+function ScanForm({ onScan, isLoading, usage, user }) {
+  const [resending, setResending] = useState(false)
+  const [resendMsg, setResendMsg] = useState('')
   const [mode, setMode] = useState('text')
   const [text, setText] = useState('')
   const [url, setUrl] = useState('')
   const [validationError, setValidationError] = useState('')
+
+  if (user && !user.emailVerified) {
+    const handleResend = async () => {
+      setResending(true)
+      setResendMsg('')
+      try {
+        await resendVerification()
+        setResendMsg('Verification email sent! Check your inbox.')
+      } catch {
+        setResendMsg('Could not resend. Please try again later.')
+      } finally {
+        setResending(false)
+      }
+    }
+
+    return (
+      <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-6 text-center">
+        <p className="text-amber-300 font-medium mb-2">Email verification required</p>
+        <p className="text-slate-400 text-sm mb-4">
+          Check your email to verify your account before scanning.
+        </p>
+        <button
+          onClick={handleResend}
+          disabled={resending}
+          className="text-emerald-400 hover:text-emerald-300 text-sm font-medium underline disabled:opacity-50"
+        >
+          {resending ? 'Sending...' : 'Resend verification email'}
+        </button>
+        {resendMsg && <p className="text-slate-400 text-xs mt-2">{resendMsg}</p>}
+      </div>
+    )
+  }
 
   const charCount = text.length
   const isOverWarn = charCount > WARN_LENGTH

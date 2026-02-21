@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import Landing from './Landing'
 
@@ -14,12 +14,17 @@ vi.mock('../hooks/useScan', () => ({
   }),
 }))
 
+const mockUseAuth = vi.fn(() => ({ user: null }))
 vi.mock('../hooks/useAuth', () => ({
-  useAuth: () => ({ user: null }),
+  useAuth: (...args) => mockUseAuth(...args),
 }))
 
 vi.mock('../services/users', () => ({
   getUsage: vi.fn(() => Promise.resolve({ textUsed: 0, textLimit: 10, urlUsed: 0, urlLimit: 3, used: 0, limit: 13, tier: 'FREE' })),
+}))
+
+vi.mock('../services/auth', () => ({
+  resendVerification: vi.fn(() => Promise.resolve()),
 }))
 
 function renderLanding() {
@@ -31,6 +36,10 @@ function renderLanding() {
 }
 
 describe('Landing', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({ user: null })
+  })
+
   it('renders hero section', () => {
     renderLanding()
     expect(screen.getByText(/Is That Job Posting a/)).toBeInTheDocument()
@@ -78,8 +87,19 @@ describe('Landing', () => {
     expect(screen.getByText('Terms of Service')).toBeInTheDocument()
   })
 
-  it('shows Create Account link when not logged in', () => {
+  it('shows sign-up CTA instead of scan form when not logged in', () => {
     renderLanding()
-    expect(screen.getByText('Create Account')).toBeInTheDocument()
+    expect(screen.getByText('Sign up or log in to scan job postings')).toBeInTheDocument()
+    expect(screen.getByText('Sign Up Free')).toBeInTheDocument()
+    expect(screen.getByText('Log In')).toBeInTheDocument()
+    // ScanForm should not be rendered
+    expect(screen.queryByPlaceholderText(/Paste a job posting/)).not.toBeInTheDocument()
+  })
+
+  it('shows scan form when logged in', () => {
+    mockUseAuth.mockReturnValue({ user: { id: 'u1', email: 'a@b.com', emailVerified: true } })
+    renderLanding()
+    expect(screen.queryByText('Sign up or log in to scan job postings')).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Paste a job posting/)).toBeInTheDocument()
   })
 })

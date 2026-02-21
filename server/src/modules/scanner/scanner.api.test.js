@@ -16,10 +16,11 @@ jest.mock('bcrypt', () => ({
 }));
 
 jest.mock('../../middleware/rateLimiter', () => ({
-  createAnonymousLimiter: jest.fn(),
   freeTierLimiter: jest.fn(() => (req, res, next) => next()),
   scanRateLimiter: jest.fn(() => (req, res, next) => next()),
 }));
+
+jest.mock('../../middleware/requireVerified', () => (req, res, next) => next());
 
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -38,10 +39,21 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('POST /api/scan (anonymous)', () => {
-  test('rejects empty text (400)', async () => {
+describe('POST /api/scan (authenticated)', () => {
+  test('requires authentication (401)', async () => {
     const res = await request(app)
       .post('/api/scan')
+      .send({ text: 'Some job posting text' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('UNAUTHORIZED');
+  });
+
+  test('rejects empty text (400)', async () => {
+    const token = makeToken();
+    const res = await request(app)
+      .post('/api/scan')
+      .set('Authorization', `Bearer ${token}`)
       .send({ text: '' });
 
     expect(res.status).toBe(400);
@@ -49,8 +61,10 @@ describe('POST /api/scan (anonymous)', () => {
   });
 
   test('rejects missing text field (400)', async () => {
+    const token = makeToken();
     const res = await request(app)
       .post('/api/scan')
+      .set('Authorization', `Bearer ${token}`)
       .send({});
 
     expect(res.status).toBe(400);
@@ -58,10 +72,12 @@ describe('POST /api/scan (anonymous)', () => {
   });
 
   test('rejects text over 50000 chars (400)', async () => {
+    const token = makeToken();
     const longText = 'a'.repeat(50001);
 
     const res = await request(app)
       .post('/api/scan')
+      .set('Authorization', `Bearer ${token}`)
       .send({ text: longText });
 
     expect(res.status).toBe(400);
@@ -69,8 +85,12 @@ describe('POST /api/scan (anonymous)', () => {
   });
 
   test('returns scan result for valid text', async () => {
+    const token = makeToken();
+    mockPrisma.scan.create.mockResolvedValue({ id: 'scan-1' });
+
     const res = await request(app)
       .post('/api/scan')
+      .set('Authorization', `Bearer ${token}`)
       .send({ text: 'Software Engineer at Acme Corp. Requirements: 3 years experience with Node.js.' });
 
     expect(res.status).toBe(200);

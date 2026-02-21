@@ -12,7 +12,7 @@ router.post('/', express.raw({ type: 'application/json' }), async (req, res) => 
     res.json({ received: true });
   } catch (err) {
     console.error('Webhook error:', err.message);
-    res.status(400).json({ error: err.message });
+    res.status(400).json({ error: 'Webhook processing failed' });
   }
 });
 

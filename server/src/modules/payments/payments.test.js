@@ -185,7 +185,7 @@ describe('POST /api/webhooks/stripe', () => {
       .send(JSON.stringify({ type: 'test' }));
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Invalid signature');
+    expect(res.body.error).toBe('Webhook processing failed');
   });
 
   test('duplicate event ID is skipped', async () => {

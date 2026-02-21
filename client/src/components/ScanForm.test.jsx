@@ -2,11 +2,16 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import ScanForm from './ScanForm'
 
+vi.mock('../services/auth', () => ({
+  resendVerification: vi.fn(() => Promise.resolve()),
+}))
+
 describe('ScanForm', () => {
   const defaultProps = {
     onScan: vi.fn(),
     isLoading: false,
     usage: null,
+    user: { id: 'u1', email: 'a@b.com', emailVerified: true },
   }
 
   it('renders text mode by default', () => {
@@ -59,5 +64,19 @@ describe('ScanForm', () => {
     render(<ScanForm {...defaultProps} usage={{ textUsed: 3, textLimit: 10, urlUsed: 1, urlLimit: 3 }} />)
     expect(screen.getByText('3/10 text')).toBeInTheDocument()
     expect(screen.getByText('1/3 URL')).toBeInTheDocument()
+  })
+
+  it('shows email verification required message when user is not verified', () => {
+    render(
+      <ScanForm
+        {...defaultProps}
+        user={{ id: 'u1', email: 'a@b.com', emailVerified: false }}
+      />
+    )
+    expect(screen.getByText('Email verification required')).toBeInTheDocument()
+    expect(screen.getByText(/Check your email to verify/)).toBeInTheDocument()
+    expect(screen.getByText('Resend verification email')).toBeInTheDocument()
+    // Scan form should not be visible
+    expect(screen.queryByPlaceholderText(/Paste a job posting/)).not.toBeInTheDocument()
   })
 })
