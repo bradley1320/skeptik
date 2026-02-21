@@ -747,8 +747,8 @@ const rules = [
       // Extract company names mentioned in the text
       const companyPatterns = [
         /(?:company|employer|organization|firm)\s*:\s*([A-Z][\w\s&]+?)(?:\s*[,.\n])/i,
-        /(?:at|for|with|join)\s+([A-Z][\w\s&]{2,30}?)\s+(?:inc|llc|ltd|corp|co\b|group|global|international)/i,
-        /([A-Z][\w\s&]{2,30}?)\s+(?:inc|llc|ltd|corp|co\b)\.?(?:\s|,|\.|\n|$)/i,
+        /(?:at|for|with|join)\s+([A-Z][\w\s&]{2,30}?)\s+(?:inc\b|llc|ltd|corp|co\b|group|global|international)/i,
+        /([A-Z][\w\s&]{2,30}?)\s+(?:inc\b|llc|ltd|corp|co\b)\.?(?:\s|,|\.|\n|$)/i,
       ];
 
       for (const pattern of companyPatterns) {
