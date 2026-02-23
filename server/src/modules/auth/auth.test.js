@@ -2,6 +2,7 @@
 const mockPrisma = {
   user: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), update: jest.fn() },
   refreshToken: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), deleteMany: jest.fn(), update: jest.fn() },
+  trustedDevice: { deleteMany: jest.fn() },
   scan: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), count: jest.fn() },
   $queryRaw: jest.fn().mockResolvedValue([{ 1: 1 }]),
   $transaction: jest.fn(async (arg) => {
@@ -413,6 +414,7 @@ describe('POST /api/auth/reset-password', () => {
     });
     mockPrisma.user.update.mockResolvedValue({});
     mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 0 });
+    mockPrisma.trustedDevice.deleteMany.mockResolvedValue({ count: 0 });
 
     const res = await request(app)
       .post('/api/auth/reset-password')
