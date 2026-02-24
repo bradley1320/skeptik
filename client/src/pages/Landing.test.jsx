@@ -1,9 +1,8 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import Landing from './Landing'
 
-// Mock hooks and services so Landing renders without real API calls
 vi.mock('../hooks/useScan', () => ({
   useScan: () => ({
     result: null,
@@ -40,66 +39,35 @@ describe('Landing', () => {
     mockUseAuth.mockReturnValue({ user: null })
   })
 
-  it('renders hero section', () => {
+  it('renders tagline', () => {
     renderLanding()
-    expect(screen.getByText(/Is That Job Posting a/)).toBeInTheDocument()
-    expect(screen.getByText('Scam?')).toBeInTheDocument()
-    expect(screen.getByText('Check a Job Posting')).toBeInTheDocument()
-  })
-
-  it('renders stats section', () => {
-    renderLanding()
-    expect(screen.getByText('28')).toBeInTheDocument()
-    expect(screen.getByText('94%')).toBeInTheDocument()
-    expect(screen.getByText('<2s')).toBeInTheDocument()
-  })
-
-  it('renders How It Works section', () => {
-    renderLanding()
-    expect(screen.getByText('How It Works')).toBeInTheDocument()
-    expect(screen.getByText('Paste')).toBeInTheDocument()
-    expect(screen.getByText('Analyze')).toBeInTheDocument()
-    expect(screen.getByText('Results')).toBeInTheDocument()
-  })
-
-  it('renders FAQ section with toggleable items', () => {
-    renderLanding()
-    expect(screen.getByText('Frequently Asked Questions')).toBeInTheDocument()
-
-    const faqQuestion = screen.getByText('How does Skeptik detect job scams?')
-    expect(faqQuestion).toBeInTheDocument()
-
-    // Answer should not be visible initially
-    expect(screen.queryByText(/analyzes 28 scam indicators/)).not.toBeInTheDocument()
-
-    // Click to open
-    fireEvent.click(faqQuestion)
-    expect(screen.getByText(/analyzes 28 scam indicators/)).toBeInTheDocument()
-
-    // Click to close
-    fireEvent.click(faqQuestion)
-    expect(screen.queryByText(/analyzes 28 scam indicators/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Paste a job posting/)).toBeInTheDocument()
   })
 
   it('renders footer with links', () => {
     renderLanding()
-    expect(screen.getByText('Privacy Policy')).toBeInTheDocument()
-    expect(screen.getByText('Terms of Service')).toBeInTheDocument()
+    expect(screen.getByText('Privacy')).toBeInTheDocument()
+    expect(screen.getByText('Terms')).toBeInTheDocument()
   })
 
-  it('shows sign-up CTA instead of scan form when not logged in', () => {
+  it('shows sign-in prompt when not logged in', () => {
     renderLanding()
-    expect(screen.getByText('Sign up or log in to scan job postings')).toBeInTheDocument()
-    expect(screen.getByText('Sign Up Free')).toBeInTheDocument()
-    expect(screen.getByText('Log In')).toBeInTheDocument()
-    // ScanForm should not be rendered
-    expect(screen.queryByPlaceholderText(/Paste a job posting/)).not.toBeInTheDocument()
+    expect(screen.getByText('Sign in to start scanning')).toBeInTheDocument()
+    expect(screen.getByText('Sign Up')).toBeInTheDocument()
+    expect(screen.getByText('Log in')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(/Paste the full text/)).not.toBeInTheDocument()
   })
 
   it('shows scan form when logged in', () => {
     mockUseAuth.mockReturnValue({ user: { id: 'u1', email: 'a@b.com', emailVerified: true } })
     renderLanding()
-    expect(screen.queryByText('Sign up or log in to scan job postings')).not.toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/Paste a job posting/)).toBeInTheDocument()
+    expect(screen.queryByText('Sign in to start scanning')).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Paste the full text/)).toBeInTheDocument()
+  })
+
+  it('shows subtext with pricing link', () => {
+    renderLanding()
+    expect(screen.getByText(/Free tier/)).toBeInTheDocument()
+    expect(screen.getByText('Pricing')).toBeInTheDocument()
   })
 })

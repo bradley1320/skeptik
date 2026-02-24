@@ -7,11 +7,11 @@ import { useAuth } from '../hooks/useAuth'
 import ScanResult from '../components/ScanResult'
 
 const VERDICT_CONFIG = {
-  safe: { label: 'Looks Safe', badgeClass: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' },
-  suspicious: { label: 'Suspicious', badgeClass: 'bg-amber-500/20 text-amber-400 border border-amber-500/30' },
-  likely_scam: { label: 'Likely Scam', badgeClass: 'bg-orange-500/20 text-orange-400 border border-orange-500/30' },
-  scam: { label: 'Scam Detected', badgeClass: 'bg-red-500/20 text-red-400 border border-red-500/30' },
-  inconclusive: { label: 'Inconclusive', badgeClass: 'bg-slate-500/20 text-slate-400 border border-slate-500/30' },
+  safe: { label: 'Low Risk', badgeClass: 'bg-safe/15 text-safe border border-safe/20' },
+  suspicious: { label: 'Elevated Risk', badgeClass: 'bg-warn/10 text-warn border border-warn/10' },
+  likely_scam: { label: 'High Risk', badgeClass: 'bg-danger/10 text-danger border border-danger/10' },
+  scam: { label: 'Critical Risk', badgeClass: 'bg-scam/15 text-scam border border-scam/15' },
+  inconclusive: { label: 'Inconclusive', badgeClass: 'bg-[rgba(228,232,237,0.06)] text-ink-3 border border-[rgba(228,232,237,0.06)]' },
 }
 
 const VERDICT_FILTERS = [
@@ -24,10 +24,10 @@ const VERDICT_FILTERS = [
 ]
 
 function getScoreColorClass(score) {
-  if (score >= 80) return 'text-emerald-400'
-  if (score >= 60) return 'text-amber-400'
-  if (score >= 40) return 'text-orange-400'
-  return 'text-red-400'
+  if (score >= 80) return 'text-safe'
+  if (score >= 60) return 'text-warn'
+  if (score >= 40) return 'text-danger'
+  return 'text-scam'
 }
 
 function formatDate(dateString) {
@@ -44,16 +44,16 @@ function formatDate(dateString) {
 
 function SkeletonCard() {
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 animate-pulse">
-      <div className="flex items-center gap-4">
-        <div className="w-14 h-14 bg-slate-700 rounded-lg shrink-0" />
+    <div className="glass p-4 animate-pulse">
+      <div className="relative z-10 flex items-center gap-4">
+        <div className="w-12 h-8 bg-raised rounded-[3px] shrink-0" />
         <div className="flex-1 min-w-0 space-y-2">
-          <div className="h-4 bg-slate-700 rounded w-3/4" />
-          <div className="h-3 bg-slate-700 rounded w-1/2" />
+          <div className="h-3 bg-raised rounded-[3px] w-3/4" />
+          <div className="h-3 bg-raised rounded-[3px] w-1/2" />
         </div>
         <div className="space-y-2 text-right shrink-0">
-          <div className="h-3 bg-slate-700 rounded w-20" />
-          <div className="h-5 bg-slate-700 rounded w-12" />
+          <div className="h-3 bg-raised rounded-[3px] w-16" />
+          <div className="h-4 bg-raised rounded-[3px] w-10" />
         </div>
       </div>
     </div>
@@ -86,49 +86,40 @@ function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
 
   return (
     <div>
-      <div
-        className={`bg-slate-800 border rounded-xl p-4 transition-colors ${
-          isExpanded ? 'border-slate-600' : 'border-slate-700 hover:border-slate-600'
-        }`}
-      >
+      <div className={`glass transition-colors ${isExpanded ? 'border-edge-light' : ''}`}>
         <button
           type="button"
           onClick={onToggle}
-          className="w-full text-left cursor-pointer"
+          className="relative z-10 w-full text-left cursor-pointer p-4"
         >
           <div className="flex items-center gap-4">
-            {/* Score */}
-            <div className={`text-3xl font-bold ${scoreColor} w-14 text-center shrink-0`}>
+            <div className={`text-2xl font-mono font-bold ${scoreColor} w-12 text-center shrink-0`}>
               {scan.trustScore}
             </div>
-
-            {/* Middle: text, verdict, flags */}
             <div className="flex-1 min-w-0">
-              <p className="text-slate-300 text-sm truncate">{truncated || 'No input text'}</p>
+              <p className="text-ink-2 text-sm truncate">{truncated || 'No input text'}</p>
               <div className="flex items-center gap-2 mt-1.5">
-                <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${verdictConfig.badgeClass}`}>
+                <span className={`inline-block px-2 py-0.5 rounded-[3px] text-[10px] font-semibold tracking-wide uppercase ${verdictConfig.badgeClass}`}>
                   {verdictConfig.label}
                 </span>
-                <span className="text-slate-500 text-xs">
+                <span className="text-ink-3 text-xs">
                   {flagsCount} flag{flagsCount !== 1 ? 's' : ''}
                 </span>
               </div>
             </div>
-
-            {/* Right: date, type */}
             <div className="text-right shrink-0 space-y-1">
-              <p className="text-slate-400 text-xs">{formatDate(scan.createdAt)}</p>
-              <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-slate-700 text-slate-300 uppercase">
+              <p className="text-ink-3 text-xs">{formatDate(scan.createdAt)}</p>
+              <span className="inline-block px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-raised text-ink-3 uppercase">
                 {scan.inputType || 'text'}
               </span>
             </div>
           </div>
         </button>
-        <div className="flex justify-end gap-3 mt-2">
+        <div className="relative z-10 flex justify-end gap-3 px-4 pb-3">
           {scan.shareToken && (
             <button
               onClick={handleUnshare}
-              className="flex items-center gap-1 text-xs text-slate-500 hover:text-red-400 transition-colors"
+              className="flex items-center gap-1 text-xs text-ink-3 hover:text-scam transition-colors"
               title="Remove shared link"
             >
               <HiOutlineX className="w-3.5 h-3.5" />
@@ -137,7 +128,7 @@ function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
           )}
           <button
             onClick={handleShare}
-            className="flex items-center gap-1 text-xs text-slate-400 hover:text-emerald-400 transition-colors"
+            className="flex items-center gap-1 text-xs text-ink-3 hover:text-signal transition-colors"
             title={copied ? 'Link copied!' : 'Copy share link'}
           >
             {copied ? <HiOutlineClipboardCheck className="w-4 h-4" /> : <HiOutlineShare className="w-4 h-4" />}
@@ -146,7 +137,6 @@ function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
         </div>
       </div>
 
-      {/* Expanded detail */}
       {isExpanded && (
         <div className="mt-2 ml-4">
           <ScanResult result={scan} />
@@ -164,6 +154,8 @@ const VERDICT_COLORS = {
   INCONCLUSIVE: '#94a3b8',
 }
 
+const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2 text-ink text-sm placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
+
 export default function Dashboard() {
   useAuth()
   const [scans, setScans] = useState([])
@@ -175,7 +167,6 @@ export default function Dashboard() {
   const [showAnalytics, setShowAnalytics] = useState(false)
   const [exporting, setExporting] = useState(false)
 
-  // Filter state
   const [search, setSearch] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [verdictFilter, setVerdictFilter] = useState('')
@@ -192,22 +183,20 @@ export default function Dashboard() {
     try {
       await exportScans()
     } catch {
-      setError('Failed to export scans. Please try again.')
+      setError('Export failed. Please retry.')
     }
     setExporting(false)
   }
 
-  // fetchScans for retry button (not used in effect)
   function fetchScans(page, filters = {}) {
     setIsLoading(true)
     setError(null)
     getScanHistory(page, 10, filters)
       .then((data) => { setScans(data.scans); setPagination(data.pagination) })
-      .catch((err) => { setError(err.message || 'Failed to load scan history') })
+      .catch((err) => { setError(err.message || 'Unable to load scan history. Retry or check your connection.') })
       .finally(() => setIsLoading(false))
   }
 
-  // Refetch when page or filters change
   useEffect(() => {
     let cancelled = false
     async function load() {
@@ -225,7 +214,7 @@ export default function Dashboard() {
       } catch (err) {
         if (!cancelled) {
           console.error('Failed to fetch scans:', err)
-          setError(err.message || 'Failed to load scan history')
+          setError(err.message || 'Unable to load scan history. Retry or check your connection.')
         }
       } finally {
         if (!cancelled) setIsLoading(false)
@@ -285,96 +274,99 @@ export default function Dashboard() {
 
   const hasFilters = search || verdictFilter
 
+  const tooltipStyle = {
+    backgroundColor: 'rgba(13, 17, 23, 0.9)',
+    border: '1px solid rgba(59, 130, 246, 0.15)',
+    borderRadius: '6px',
+    fontSize: 12,
+    backdropFilter: 'blur(12px)',
+  }
+
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="max-w-[720px] mx-auto px-6 py-8">
       <div className="flex items-center justify-between mb-1">
-        <h1 className="text-2xl font-bold text-white">Scan History</h1>
-        <div className="flex items-center gap-2">
+        <h1 className="font-display text-xl font-bold text-ink">Scan History</h1>
+        <div className="flex items-center gap-3">
           <button
             onClick={() => setShowAnalytics(!showAnalytics)}
-            className="text-sm font-medium text-slate-400 hover:text-emerald-400 transition-colors"
+            className="text-[12px] font-medium text-ink-3 hover:text-signal transition-colors"
           >
             {showAnalytics ? 'Hide Analytics' : 'Analytics'}
           </button>
           <button
             onClick={handleExport}
             disabled={exporting}
-            className="flex items-center gap-1 text-sm font-medium text-slate-400 hover:text-emerald-400 transition-colors disabled:opacity-50"
+            className="flex items-center gap-1 text-[12px] font-medium text-ink-3 hover:text-signal transition-colors disabled:opacity-50"
           >
-            <HiOutlineDownload className="w-4 h-4" />
+            <HiOutlineDownload className="w-3.5 h-3.5" />
             {exporting ? 'Exporting...' : 'Export CSV'}
           </button>
         </div>
       </div>
-      <p className="text-slate-400 text-sm mb-6">
+      <p className="text-ink-3 text-sm mb-6">
         {isLoading ? 'Loading your scans...' : `${pagination.total} scan${pagination.total !== 1 ? 's' : ''}${hasFilters ? ' matching filters' : ''}`}
       </p>
 
       {/* Analytics section */}
       {showAnalytics && analytics && (
         <div className="mb-8 space-y-4">
-          {/* Stat cards */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
-              <p className="text-2xl font-bold text-white">{analytics.totalScans}</p>
-              <p className="text-xs text-slate-400 mt-1">Total Scans</p>
-            </div>
-            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
-              <p className="text-2xl font-bold text-white">{analytics.recentScanCount}</p>
-              <p className="text-xs text-slate-400 mt-1">Last 30 Days</p>
-            </div>
-            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
-              <p className="text-2xl font-bold text-white">{analytics.avgTrustScore ?? '—'}</p>
-              <p className="text-xs text-slate-400 mt-1">Avg Trust Score</p>
-            </div>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { value: analytics.totalScans, label: 'Total Scans' },
+              { value: analytics.recentScanCount, label: 'Last 30 Days' },
+              { value: analytics.avgTrustScore ?? '—', label: 'Avg Trust Score' },
+            ].map((stat) => (
+              <div key={stat.label} className="glass p-4 text-center">
+                <div className="relative z-10">
+                  <p className="text-xl font-mono font-bold text-ink">{stat.value}</p>
+                  <p className="text-[11px] text-ink-3 mt-1">{stat.label}</p>
+                </div>
+              </div>
+            ))}
           </div>
 
-          {/* Charts row */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Line chart: scans over time */}
-            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
-              <h3 className="text-sm font-semibold text-slate-300 mb-3">Scans Over Time</h3>
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={analytics.scansOverTime}>
-                  <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => v.slice(5)} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#94a3b8' }} width={30} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', fontSize: 12 }}
-                    labelStyle={{ color: '#94a3b8' }}
-                  />
-                  <Line type="monotone" dataKey="count" stroke="#34d399" strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
+            <div className="glass p-4">
+              <div className="relative z-10">
+                <h3 className="text-[12px] font-semibold text-ink-2 mb-3">Scans Over Time</h3>
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart data={analytics.scansOverTime}>
+                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#636d7e' }} tickFormatter={(v) => v.slice(5)} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#636d7e' }} width={30} />
+                    <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: '#636d7e' }} />
+                    <Line type="monotone" dataKey="count" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
 
-            {/* Pie chart: verdict distribution */}
-            <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
-              <h3 className="text-sm font-semibold text-slate-300 mb-3">Verdict Distribution</h3>
-              {analytics.verdictDistribution.length > 0 ? (
-                <ResponsiveContainer width="100%" height={200}>
-                  <PieChart>
-                    <Pie
-                      data={analytics.verdictDistribution}
-                      dataKey="count"
-                      nameKey="verdict"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={70}
-                      label={({ verdict, count }) => `${verdict} (${count})`}
-                      labelLine={false}
-                    >
-                      {analytics.verdictDistribution.map((entry) => (
-                        <Cell key={entry.verdict} fill={VERDICT_COLORS[entry.verdict] || '#94a3b8'} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', fontSize: 12 }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <p className="text-slate-500 text-sm text-center py-16">No data yet</p>
-              )}
+            <div className="glass p-4">
+              <div className="relative z-10">
+                <h3 className="text-[12px] font-semibold text-ink-2 mb-3">Verdict Distribution</h3>
+                {analytics.verdictDistribution.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={200}>
+                    <PieChart>
+                      <Pie
+                        data={analytics.verdictDistribution}
+                        dataKey="count"
+                        nameKey="verdict"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={70}
+                        label={({ verdict, count }) => `${verdict} (${count})`}
+                        labelLine={false}
+                      >
+                        {analytics.verdictDistribution.map((entry) => (
+                          <Cell key={entry.verdict} fill={VERDICT_COLORS[entry.verdict] || '#94a3b8'} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={tooltipStyle} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-ink-3 text-sm text-center py-16">No data yet</p>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -382,22 +374,21 @@ export default function Dashboard() {
 
       {/* Search and filters */}
       <div className="space-y-3 mb-6">
-        {/* Search bar */}
         <form onSubmit={handleSearch} className="flex gap-2">
           <div className="relative flex-1">
-            <HiOutlineSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-4 h-4" />
+            <HiOutlineSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3 w-4 h-4" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search scans..."
-              className="w-full bg-slate-800 text-slate-100 border border-slate-600 rounded-lg pl-9 pr-9 py-2 text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+              className={inputClass + ' pl-9 pr-9'}
             />
             {searchInput && (
               <button
                 type="button"
                 onClick={clearSearch}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink-2"
               >
                 <HiOutlineX className="w-4 h-4" />
               </button>
@@ -405,22 +396,21 @@ export default function Dashboard() {
           </div>
           <button
             type="submit"
-            className="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+            className="bg-raised hover:bg-surface text-ink-2 text-sm font-medium px-4 py-2 rounded-[6px] transition-colors"
           >
             Search
           </button>
         </form>
 
-        {/* Verdict filter pills */}
         <div className="flex flex-wrap gap-2">
           {VERDICT_FILTERS.map((f) => (
             <button
               key={f.value}
               onClick={() => handleVerdictFilter(f.value)}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+              className={`px-3 py-1 rounded-[3px] text-[11px] font-medium transition-colors ${
                 verdictFilter === f.value
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-800 text-slate-400 border border-slate-700 hover:border-slate-600 hover:text-slate-300'
+                  ? 'bg-signal text-white'
+                  : 'bg-raised text-ink-3 border border-edge hover:border-edge-light hover:text-ink-2'
               }`}
             >
               {f.label}
@@ -440,44 +430,47 @@ export default function Dashboard() {
 
       {/* Error state */}
       {!isLoading && error && (
-        <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 text-center">
-          <p className="text-red-400">{error}</p>
-          <button
-            onClick={() => fetchScans(pagination.page, { search, verdict: verdictFilter })}
-            className="mt-4 bg-slate-700 hover:bg-slate-600 text-white font-medium px-5 py-2 rounded-lg transition-colors"
-          >
-            Retry
-          </button>
+        <div className="glass p-6 text-center" style={{ borderColor: 'rgba(239,68,68,0.2)' }}>
+          <div className="relative z-10">
+            <p className="text-scam">{error}</p>
+            <button
+              onClick={() => fetchScans(pagination.page, { search, verdict: verdictFilter })}
+              className="mt-4 bg-raised hover:bg-surface text-ink font-medium px-5 py-2 rounded-[6px] transition-colors"
+            >
+              Retry
+            </button>
+          </div>
         </div>
       )}
 
       {/* Empty state */}
       {!isLoading && !error && scans.length === 0 && (
-        <div className="bg-slate-800 border border-slate-700 rounded-xl p-12 text-center">
-          <HiOutlineSearch className="mx-auto text-slate-500 w-16 h-16 mb-4" />
-          {hasFilters ? (
-            <>
-              <h2 className="text-xl font-semibold text-slate-300 mb-2">No matching scans</h2>
-              <p className="text-slate-400 mb-6">Try adjusting your search or filters.</p>
-              <button
-                onClick={() => { clearSearch(); setVerdictFilter('') }}
-                className="inline-block bg-slate-700 hover:bg-slate-600 text-white font-medium px-6 py-2.5 rounded-lg transition-colors"
-              >
-                Clear Filters
-              </button>
-            </>
-          ) : (
-            <>
-              <h2 className="text-xl font-semibold text-slate-300 mb-2">No scans yet</h2>
-              <p className="text-slate-400 mb-6">Try analyzing a job posting!</p>
-              <Link
-                to="/"
-                className="inline-block bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
-              >
-                Check a Job Posting
-              </Link>
-            </>
-          )}
+        <div className="glass p-12 text-center">
+          <div className="relative z-10">
+            <HiOutlineSearch className="mx-auto text-ink-3 w-12 h-12 mb-4 opacity-50" />
+            {hasFilters ? (
+              <>
+                <h2 className="font-display text-lg font-semibold text-ink mb-6">No results match current filters.</h2>
+                <button
+                  onClick={() => { clearSearch(); setVerdictFilter('') }}
+                  className="bg-raised hover:bg-surface text-ink font-medium px-5 py-2.5 rounded-[6px] transition-colors"
+                >
+                  Clear Filters
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="font-display text-lg font-semibold text-ink mb-2">No scan history</h2>
+                <p className="text-ink-3 text-sm mb-6">Scan a job posting to see results here.</p>
+                <Link
+                  to="/"
+                  className="inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover rounded-[6px] px-6 py-2.5 transition-colors"
+                >
+                  Check a Job Posting
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       )}
 
@@ -497,24 +490,23 @@ export default function Dashboard() {
             ))}
           </div>
 
-          {/* Pagination */}
           {pagination.totalPages > 1 && (
             <div className="flex items-center justify-center gap-4 mt-8">
               <button
                 onClick={() => goToPage(pagination.page - 1)}
                 disabled={pagination.page <= 1}
-                className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white"
+                className="flex items-center gap-1 px-4 py-2 rounded-[6px] text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-raised border border-edge text-ink-2 hover:border-edge-light hover:text-ink"
               >
                 <HiOutlineChevronLeft className="w-4 h-4" />
                 Previous
               </button>
-              <span className="text-slate-400 text-sm">
-                Page {pagination.page} of {pagination.totalPages}
+              <span className="text-ink-3 text-sm font-mono">
+                {pagination.page} / {pagination.totalPages}
               </span>
               <button
                 onClick={() => goToPage(pagination.page + 1)}
                 disabled={pagination.page >= pagination.totalPages}
-                className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white"
+                className="flex items-center gap-1 px-4 py-2 rounded-[6px] text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-raised border border-edge text-ink-2 hover:border-edge-light hover:text-ink"
               >
                 Next
                 <HiOutlineChevronRight className="w-4 h-4" />

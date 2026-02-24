@@ -1,20 +1,101 @@
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Outfit:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
+
+@theme {
+  --font-display: "Syne", sans-serif;
+  --font-body: "Outfit", sans-serif;
+  --font-mono: "DM Mono", monospace;
+
+  --color-base: #07090e;
+  --color-surface: #0d1117;
+  --color-raised: #151b24;
+  --color-edge: #1e2a38;
+  --color-edge-light: #2a3a4d;
+  --color-ink: #e4e8ed;
+  --color-ink-2: #8b95a5;
+  --color-ink-3: #4e5a6b;
+  --color-signal: #3b82f6;
+  --color-signal-hover: #5b9bf7;
+  --color-safe: #34d399;
+  --color-warn: #fbbf24;
+  --color-danger: #f97316;
+  --color-scam: #ef4444;
+
+  --color-glass-bg: rgba(13, 17, 23, 0.6);
+  --color-glass-border: rgba(59, 130, 246, 0.12);
+  --color-glass-shine: rgba(59, 130, 246, 0.04);
+}
 
 html {
   scroll-behavior: smooth;
 }
 
+body {
+  font-family: var(--font-body);
+  background-color: var(--color-base);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(59, 130, 246, 0.3);
+  color: #fff;
+}
+
+/* Glass card base */
+.glass {
+  background: var(--color-glass-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--color-glass-border);
+  border-radius: 10px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Top shine edge on glass cards */
+.glass::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.2), transparent);
+  pointer-events: none;
+}
+
+/* Inner light reflection */
+.glass::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: linear-gradient(180deg, var(--color-glass-shine), transparent);
+  pointer-events: none;
+}
+
+/* Verdict-colored top shine overrides */
+.glass-safe::before { background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.3), transparent); }
+.glass-warn::before { background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.3), transparent); }
+.glass-danger::before { background: linear-gradient(90deg, transparent, rgba(249, 115, 22, 0.3), transparent); }
+.glass-scam::before { background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.3), transparent); }
+
+/* Animations */
 @keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-fade-in {
-  animation: fade-in 0.4s ease-out;
+  animation: fade-in 0.3s ease both;
 }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--color-base); }
+::-webkit-scrollbar-thumb { background: var(--color-edge); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-ink-3); }

@@ -20,26 +20,28 @@ function ScanForm({ onScan, isLoading, usage, user }) {
         await resendVerification()
         setResendMsg('Verification email sent! Check your inbox.')
       } catch {
-        setResendMsg('Could not resend. Please try again later.')
+        setResendMsg('Unable to resend. Please retry.')
       } finally {
         setResending(false)
       }
     }
 
     return (
-      <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-6 text-center">
-        <p className="text-amber-300 font-medium mb-2">Email verification required</p>
-        <p className="text-slate-400 text-sm mb-4">
-          Check your email to verify your account before scanning.
-        </p>
-        <button
-          onClick={handleResend}
-          disabled={resending}
-          className="text-emerald-400 hover:text-emerald-300 text-sm font-medium underline disabled:opacity-50"
-        >
-          {resending ? 'Sending...' : 'Resend verification email'}
-        </button>
-        {resendMsg && <p className="text-slate-400 text-xs mt-2">{resendMsg}</p>}
+      <div className="glass w-full p-6 text-center">
+        <div className="relative z-10">
+          <p className="text-warn font-medium text-sm mb-1.5">Email verification required</p>
+          <p className="text-ink-2 text-sm mb-4">
+            Check your email to verify your account before scanning.
+          </p>
+          <button
+            onClick={handleResend}
+            disabled={resending}
+            className="text-signal hover:text-signal-hover text-sm font-medium underline disabled:opacity-50 cursor-pointer"
+          >
+            {resending ? 'Sending...' : 'Resend verification email'}
+          </button>
+          {resendMsg && <p className="text-ink-3 text-xs mt-2">{resendMsg}</p>}
+        </div>
       </div>
     )
   }
@@ -87,150 +89,144 @@ function ScanForm({ onScan, isLoading, usage, user }) {
   }
 
   const charCountColor = isOverMax
-    ? 'text-red-400'
+    ? 'text-scam'
     : isOverWarn
-      ? 'text-yellow-400'
-      : 'text-slate-500'
+      ? 'text-warn'
+      : 'text-ink-3'
 
   const isTextDisabled = !text.trim() || isLoading || isOverMax
   const isUrlDisabled = !url.trim() || isLoading
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Mode toggle tabs */}
-      <div className="flex rounded-lg overflow-hidden border border-slate-600">
-        <button
-          type="button"
-          onClick={() => { setMode('text'); setValidationError('') }}
-          className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
-            mode === 'text'
-              ? 'bg-emerald-600 text-white'
-              : 'bg-slate-800 text-slate-400 hover:text-slate-300'
-          }`}
-        >
-          Paste Text
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMode('url')
-            setValidationError('')
-          }}
-          className={`flex-1 py-2.5 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-            mode === 'url'
-              ? 'bg-emerald-600 text-white'
-              : 'bg-slate-800 text-slate-400 hover:text-slate-300'
-          }`}
-        >
-          Scan URL
-        </button>
-      </div>
-
-      {/* Text mode */}
-      {mode === 'text' && (
-        <div className="relative">
-          <textarea
-            value={text}
-            onChange={handleTextChange}
-            placeholder="Paste a job posting here to check if it's a scam..."
-            rows={7}
-            className="w-full bg-slate-800 text-slate-100 border border-slate-600 rounded-lg px-4 py-3 resize-y placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
-          />
-          <span className={`absolute bottom-3 right-3 text-xs font-mono ${charCountColor}`}>
-            {charCount.toLocaleString()} / {MAX_LENGTH.toLocaleString()}
-          </span>
+    <form onSubmit={handleSubmit} className="glass w-full p-5">
+      <div className="relative z-10 space-y-3">
+        {/* Mode toggle */}
+        <div className="flex rounded-[3px] overflow-hidden border border-edge">
+          <button
+            type="button"
+            onClick={() => { setMode('text'); setValidationError('') }}
+            className={`flex-1 py-2 text-[12px] font-mono font-medium uppercase tracking-[0.5px] transition-colors cursor-pointer ${
+              mode === 'text'
+                ? 'bg-signal/10 text-ink border-r border-signal/20'
+                : 'bg-transparent text-ink-3 hover:text-ink-2 border-r border-edge'
+            }`}
+          >
+            Paste Text
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode('url'); setValidationError('') }}
+            className={`flex-1 py-2 text-[12px] font-mono font-medium uppercase tracking-[0.5px] transition-colors cursor-pointer ${
+              mode === 'url'
+                ? 'bg-signal/10 text-ink'
+                : 'bg-transparent text-ink-3 hover:text-ink-2'
+            }`}
+          >
+            Scan URL
+          </button>
         </div>
-      )}
 
-      {/* URL mode */}
-      {mode === 'url' && (
-        <div className="space-y-2">
-          <input
-            type="text"
-            value={url}
-            onChange={handleUrlChange}
-            placeholder="https://example.com/job-posting"
-            className="w-full bg-slate-800 text-slate-100 border border-slate-600 rounded-lg px-4 py-3 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
-          />
-          <p className="text-slate-500 text-xs">
-            Works best with static job pages. Dynamic sites (LinkedIn, Indeed) may need text paste instead.
-          </p>
-        </div>
-      )}
-
-      {validationError && (
-        <p className="text-red-400 text-sm">{validationError}</p>
-      )}
-
-      <button
-        type="submit"
-        disabled={mode === 'url' ? isUrlDisabled : isTextDisabled}
-        className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold py-3 px-6 rounded-lg transition-colors"
-      >
-        {isLoading ? (
-          <>
-            <svg
-              className="animate-spin h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-              />
-            </svg>
-            Analyzing...
-          </>
-        ) : mode === 'url' ? (
-          'Scan URL'
-        ) : (
-          'Analyze Posting'
+        {/* Text mode */}
+        {mode === 'text' && (
+          <div className="relative">
+            <textarea
+              value={text}
+              onChange={handleTextChange}
+              placeholder="Paste the full text of a job listing here..."
+              spellCheck="false"
+              style={{ minHeight: '150px', maxHeight: '400px' }}
+              className="w-full bg-[rgba(7,9,14,0.5)] text-ink border border-edge rounded-[6px] px-3.5 py-3 resize-y font-body text-[14px] font-light leading-relaxed placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1),inset_0_0_20px_rgba(59,130,246,0.03)]"
+            />
+          </div>
         )}
-      </button>
 
-      {/* Usage indicator */}
-      {usage && usage.textLimit != null && (
-        <div className="flex items-center justify-center gap-3 text-xs">
-          <div className="flex items-center gap-1.5">
-            <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  usage.textUsed >= usage.textLimit ? 'bg-red-500' : usage.textUsed >= usage.textLimit - 1 ? 'bg-amber-500' : 'bg-emerald-500'
-                }`}
-                style={{ width: `${Math.min(100, (usage.textUsed / usage.textLimit) * 100)}%` }}
-              />
-            </div>
-            <span className={usage.textUsed >= usage.textLimit ? 'text-red-400' : 'text-slate-500'}>
-              {usage.textUsed}/{usage.textLimit} text
-            </span>
+        {/* URL mode */}
+        {mode === 'url' && (
+          <div>
+            <input
+              type="text"
+              value={url}
+              onChange={handleUrlChange}
+              placeholder="https://example.com/job-posting"
+              className="w-full bg-[rgba(7,9,14,0.5)] text-ink border border-edge rounded-[6px] px-3.5 py-3 font-body text-[14px] font-light placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1),inset_0_0_20px_rgba(59,130,246,0.03)]"
+            />
+            <p className="text-ink-3 text-[11px] mt-1.5">
+              Works best with static job pages. Dynamic sites may need text paste.
+            </p>
           </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  usage.urlUsed >= usage.urlLimit ? 'bg-red-500' : usage.urlUsed >= usage.urlLimit - 1 ? 'bg-amber-500' : 'bg-emerald-500'
-                }`}
-                style={{ width: `${Math.min(100, (usage.urlUsed / usage.urlLimit) * 100)}%` }}
-              />
-            </div>
-            <span className={usage.urlUsed >= usage.urlLimit ? 'text-red-400' : 'text-slate-500'}>
-              {usage.urlUsed}/{usage.urlLimit} URL
+        )}
+
+        {validationError && (
+          <p className="text-scam text-sm">{validationError}</p>
+        )}
+
+        {/* Controls row */}
+        <div className="flex items-center justify-between">
+          {mode === 'text' ? (
+            <span className={`font-mono text-[11px] ${charCountColor}`}>
+              {charCount.toLocaleString()} chars
             </span>
-          </div>
+          ) : (
+            <span />
+          )}
+
+          <button
+            type="submit"
+            disabled={mode === 'url' ? isUrlDisabled : isTextDisabled}
+            className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed disabled:shadow-none rounded-[6px] px-7 py-2.5 transition-[background,box-shadow,transform] cursor-pointer active:scale-[0.98]"
+            style={{ boxShadow: (mode === 'url' ? !isUrlDisabled : !isTextDisabled) ? '0 0 16px rgba(59, 130, 246, 0.2)' : 'none' }}
+          >
+            {isLoading ? (
+              <span className="flex items-center gap-2">
+                <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Scanning...
+              </span>
+            ) : mode === 'url' ? (
+              'Scan URL'
+            ) : (
+              'Analyze Posting'
+            )}
+          </button>
         </div>
-      )}
-      {usage && usage.textLimit == null && (
-        <p className="text-center text-slate-500 text-xs">Unlimited scans with Pro</p>
-      )}
+
+        {/* Usage indicator */}
+        {usage && usage.textLimit != null && (
+          <div className="flex items-center justify-center gap-3 text-[11px] font-mono pt-1">
+            <div className="flex items-center gap-1.5">
+              <div className="w-14 h-1 bg-raised rounded-[3px] overflow-hidden">
+                <div
+                  className={`h-full rounded-[3px] transition-all ${
+                    usage.textUsed >= usage.textLimit ? 'bg-scam' : usage.textUsed >= usage.textLimit - 1 ? 'bg-warn' : 'bg-safe'
+                  }`}
+                  style={{ width: `${Math.min(100, (usage.textUsed / usage.textLimit) * 100)}%` }}
+                />
+              </div>
+              <span className={usage.textUsed >= usage.textLimit ? 'text-scam' : 'text-ink-3'}>
+                {usage.textUsed}/{usage.textLimit} text
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="w-14 h-1 bg-raised rounded-[3px] overflow-hidden">
+                <div
+                  className={`h-full rounded-[3px] transition-all ${
+                    usage.urlUsed >= usage.urlLimit ? 'bg-scam' : usage.urlUsed >= usage.urlLimit - 1 ? 'bg-warn' : 'bg-safe'
+                  }`}
+                  style={{ width: `${Math.min(100, (usage.urlUsed / usage.urlLimit) * 100)}%` }}
+                />
+              </div>
+              <span className={usage.urlUsed >= usage.urlLimit ? 'text-scam' : 'text-ink-3'}>
+                {usage.urlUsed}/{usage.urlLimit} URL
+              </span>
+            </div>
+          </div>
+        )}
+        {usage && usage.textLimit == null && (
+          <p className="text-center text-ink-3 text-[11px] font-mono pt-1">Unlimited scans with Pro</p>
+        )}
+      </div>
     </form>
   )
 }

@@ -9,6 +9,26 @@ import {
 } from '../services/users'
 import { createPortalSession } from '../services/payments'
 
+const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2.5 text-ink placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
+const btnPrimary = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
+const btnSecondary = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-ink-2 bg-raised hover:bg-surface rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
+const btnDanger = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-scam border border-scam/30 hover:bg-scam/10 disabled:opacity-50 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
+
+function MessageBanner({ message }) {
+  if (!message) return null
+  return (
+    <div
+      className={`text-sm rounded-[6px] p-3 ${
+        message.type === 'success'
+          ? 'bg-safe/10 border border-safe/20 text-safe'
+          : 'bg-scam/10 border border-scam/20 text-scam'
+      }`}
+    >
+      {message.text}
+    </div>
+  )
+}
+
 export default function Settings() {
   const { user, logout, setUser } = useAuth()
   const navigate = useNavigate()
@@ -26,19 +46,16 @@ export default function Settings() {
   const [isChangingPassword, setIsChangingPassword] = useState(false)
   const [passwordMessage, setPasswordMessage] = useState(null)
 
-  // 2FA state
-  const [twoFAStep, setTwoFAStep] = useState(null) // null | 'setup' | 'verify' | 'disable'
+  const [twoFAStep, setTwoFAStep] = useState(null)
   const [qrCode, setQrCode] = useState(null)
   const [totpCode, setTotpCode] = useState('')
   const [twoFAMessage, setTwoFAMessage] = useState(null)
   const [twoFALoading, setTwoFALoading] = useState(false)
 
-  // Session state
   const [sessions, setSessions] = useState(null)
   const [sessionsLoading, setSessionsLoading] = useState(false)
   const [sessionMessage, setSessionMessage] = useState(null)
 
-  // Notifications
   const [notifLoading, setNotifLoading] = useState(false)
 
   const handleUpdateEmail = async (e) => {
@@ -69,22 +86,18 @@ export default function Settings() {
       setPasswordMessage({ type: 'error', text: 'New password must be different from current password.' })
       return
     }
-
     if (newPassword !== confirmPassword) {
       setPasswordMessage({ type: 'error', text: 'New passwords do not match.' })
       return
     }
-
     if (newPassword.length < 8) {
       setPasswordMessage({ type: 'error', text: 'Password must be at least 8 characters.' })
       return
     }
-
     if (!/\d/.test(newPassword)) {
       setPasswordMessage({ type: 'error', text: 'Password must contain at least one number.' })
       return
     }
-
     if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(newPassword)) {
       setPasswordMessage({ type: 'error', text: 'Password must contain at least one special character.' })
       return
@@ -135,7 +148,6 @@ export default function Settings() {
     }
   }
 
-  // 2FA handlers
   const handleSetup2FA = async () => {
     setTwoFALoading(true)
     setTwoFAMessage(null)
@@ -185,7 +197,6 @@ export default function Settings() {
     }
   }
 
-  // Session handlers
   const loadSessions = async () => {
     setSessionsLoading(true)
     try {
@@ -215,7 +226,6 @@ export default function Settings() {
     }
   }
 
-  // Notifications
   const handleToggleNotifications = async () => {
     setNotifLoading(true)
     try {
@@ -234,420 +244,378 @@ export default function Settings() {
     : null
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8 text-white">
-      <h1 className="text-2xl font-bold mb-6">Settings</h1>
+    <div className="max-w-[620px] mx-auto px-6 py-8">
+      <h1 className="font-display text-xl font-bold text-ink mb-6">Settings</h1>
 
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* Profile Section */}
-        <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold mb-4">Profile</h2>
-          <p className="text-sm text-slate-400 mb-4">
-            Current email: <span className="text-slate-200">{user?.email}</span>
-            {user?.authProvider === 'GOOGLE' && (
-              <span className="ml-2 text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded">Google</span>
-            )}
-          </p>
-
-          <form onSubmit={handleUpdateEmail} className="space-y-3">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-300 mb-1">
-                New Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                placeholder="you@example.com"
-              />
-            </div>
-
-            {message && (
-              <div
-                className={`text-sm rounded-lg p-3 ${
-                  message.type === 'success'
-                    ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
-                    : 'bg-red-500/10 border border-red-500/30 text-red-400'
-                }`}
-              >
-                {message.text}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={isUpdating || email === user?.email}
-              className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 disabled:cursor-not-allowed text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-            >
-              {isUpdating ? 'Updating...' : 'Update Email'}
-            </button>
-          </form>
-        </div>
-
-        {/* Change Password — hidden for Google OAuth users */}
-        {user?.authProvider !== 'GOOGLE' && (
-          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
-            <h2 className="text-lg font-semibold mb-4">Change Password</h2>
-
-            <form onSubmit={handleChangePassword} className="space-y-3">
-              <div>
-                <label htmlFor="currentPassword" className="block text-sm font-medium text-slate-300 mb-1">
-                  Current Password
-                </label>
-                <input
-                  id="currentPassword"
-                  type="password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                  placeholder="Enter current password"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="newPassword" className="block text-sm font-medium text-slate-300 mb-1">
-                  New Password
-                </label>
-                <input
-                  id="newPassword"
-                  type="password"
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                  placeholder="Enter new password"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-300 mb-1">
-                  Confirm New Password
-                </label>
-                <input
-                  id="confirmPassword"
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                  placeholder="Confirm new password"
-                />
-              </div>
-
-              {passwordMessage && (
-                <div
-                  className={`text-sm rounded-lg p-3 ${
-                    passwordMessage.type === 'success'
-                      ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
-                      : 'bg-red-500/10 border border-red-500/30 text-red-400'
-                  }`}
-                >
-                  {passwordMessage.text}
-                </div>
+        <div className="glass p-5">
+          <div className="relative z-10">
+            <h2 className="font-display text-sm font-semibold text-ink mb-3">Profile</h2>
+            <p className="text-[12px] text-ink-3 mb-4">
+              Current email: <span className="text-ink-2">{user?.email}</span>
+              {user?.authProvider === 'GOOGLE' && (
+                <span className="ml-2 text-[10px] bg-raised text-ink-3 px-2 py-0.5 rounded-[3px]">Google</span>
               )}
+            </p>
 
+            <form onSubmit={handleUpdateEmail} className="space-y-3">
+              <div>
+                <label htmlFor="email" className="block text-[12px] font-medium text-ink-2 mb-1">New Email</label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputClass}
+                  placeholder="you@example.com"
+                />
+              </div>
+              <MessageBanner message={message} />
               <button
                 type="submit"
-                disabled={isChangingPassword || !currentPassword || !newPassword || !confirmPassword}
-                className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 disabled:cursor-not-allowed text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                disabled={isUpdating || email === user?.email}
+                className={btnPrimary}
               >
-                {isChangingPassword ? 'Changing...' : 'Change Password'}
+                {isUpdating ? 'Updating...' : 'Update Email'}
               </button>
             </form>
           </div>
+        </div>
+
+        {/* Change Password */}
+        {user?.authProvider !== 'GOOGLE' && (
+          <div className="glass p-5">
+            <div className="relative z-10">
+              <h2 className="font-display text-sm font-semibold text-ink mb-3">Change Password</h2>
+
+              <form onSubmit={handleChangePassword} className="space-y-3">
+                <div>
+                  <label htmlFor="currentPassword" className="block text-[12px] font-medium text-ink-2 mb-1">Current Password</label>
+                  <input
+                    id="currentPassword"
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className={inputClass}
+                    placeholder="Enter current password"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="newPassword" className="block text-[12px] font-medium text-ink-2 mb-1">New Password</label>
+                  <input
+                    id="newPassword"
+                    type="password"
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className={inputClass}
+                    placeholder="Enter new password"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="confirmPassword" className="block text-[12px] font-medium text-ink-2 mb-1">Confirm New Password</label>
+                  <input
+                    id="confirmPassword"
+                    type="password"
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className={inputClass}
+                    placeholder="Confirm new password"
+                  />
+                </div>
+                <MessageBanner message={passwordMessage} />
+                <button
+                  type="submit"
+                  disabled={isChangingPassword || !currentPassword || !newPassword || !confirmPassword}
+                  className={btnPrimary}
+                >
+                  {isChangingPassword ? 'Changing...' : 'Change Password'}
+                </button>
+              </form>
+            </div>
+          </div>
         )}
 
-        {/* Two-Factor Authentication — hidden for Google users */}
+        {/* Two-Factor Authentication */}
         {user?.authProvider !== 'GOOGLE' && (
-          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
-            <h2 className="text-lg font-semibold mb-4">Two-Factor Authentication</h2>
+          <div className="glass p-5">
+            <div className="relative z-10">
+              <h2 className="font-display text-sm font-semibold text-ink mb-3">Two-Factor Authentication</h2>
 
-            {twoFAMessage && (
-              <div
-                className={`mb-4 text-sm rounded-lg p-3 ${
-                  twoFAMessage.type === 'success'
-                    ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
-                    : 'bg-red-500/10 border border-red-500/30 text-red-400'
-                }`}
-              >
-                {twoFAMessage.text}
-              </div>
-            )}
+              <MessageBanner message={twoFAMessage} />
 
-            {!twoFAStep && !user?.twoFactorEnabled && (
-              <div>
-                <p className="text-sm text-slate-400 mb-4">
-                  Add an extra layer of security with a TOTP authenticator app.
-                </p>
-                <button
-                  onClick={handleSetup2FA}
-                  disabled={twoFALoading}
-                  className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-                >
-                  {twoFALoading ? 'Setting up...' : 'Enable 2FA'}
-                </button>
-              </div>
-            )}
-
-            {twoFAStep === 'verify' && qrCode && (
-              <div className="space-y-4">
-                <p className="text-sm text-slate-400">
-                  Scan this QR code with your authenticator app, then enter the 6-digit code.
-                </p>
-                <div className="flex justify-center">
-                  <img src={qrCode} alt="2FA QR Code" className="rounded-lg" width={200} height={200} />
+              {!twoFAStep && !user?.twoFactorEnabled && (
+                <div>
+                  <p className="text-[12px] text-ink-3 mb-4">
+                    Add an extra layer of security with a TOTP authenticator app.
+                  </p>
+                  <button
+                    onClick={handleSetup2FA}
+                    disabled={twoFALoading}
+                    className={btnPrimary}
+                  >
+                    {twoFALoading ? 'Setting up...' : 'Enable 2FA'}
+                  </button>
                 </div>
-                <form onSubmit={handleVerify2FA} className="space-y-3">
+              )}
+
+              {twoFAStep === 'verify' && qrCode && (
+                <div className="space-y-4">
+                  <p className="text-[12px] text-ink-3">
+                    Scan this QR code with your authenticator app, then enter the 6-digit code.
+                  </p>
+                  <div className="flex justify-center">
+                    <img src={qrCode} alt="2FA QR Code" className="rounded-[6px]" width={200} height={200} />
+                  </div>
+                  <form onSubmit={handleVerify2FA} className="space-y-3">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                      className={`${inputClass} text-center text-2xl tracking-[0.5em] font-mono`}
+                      placeholder="000000"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        disabled={twoFALoading || totpCode.length !== 6}
+                        className={btnPrimary + ' flex-1'}
+                      >
+                        {twoFALoading ? 'Verifying...' : 'Verify & Enable'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setTwoFAStep(null); setQrCode(null); setTotpCode('') }}
+                        className={btnSecondary}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {!twoFAStep && user?.twoFactorEnabled && (
+                <div>
+                  <div className="flex items-center gap-2 mb-4">
+                    <span className="w-2 h-2 rounded-full bg-safe" />
+                    <span className="text-[12px] text-safe">2FA is enabled</span>
+                  </div>
+                  <button
+                    onClick={() => setTwoFAStep('disable')}
+                    className={btnDanger}
+                  >
+                    Disable 2FA
+                  </button>
+                </div>
+              )}
+
+              {twoFAStep === 'disable' && (
+                <form onSubmit={handleDisable2FA} className="space-y-3">
+                  <p className="text-[12px] text-ink-3">Enter your current TOTP code to disable 2FA.</p>
                   <input
                     type="text"
                     inputMode="numeric"
                     maxLength={6}
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
-                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white text-center text-xl tracking-[0.3em] font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className={`${inputClass} text-center text-2xl tracking-[0.5em] font-mono`}
                     placeholder="000000"
                   />
                   <div className="flex gap-2">
                     <button
                       type="submit"
                       disabled={twoFALoading || totpCode.length !== 6}
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                      className={btnDanger + ' flex-1'}
                     >
-                      {twoFALoading ? 'Verifying...' : 'Verify & Enable'}
+                      {twoFALoading ? 'Disabling...' : 'Disable 2FA'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setTwoFAStep(null); setQrCode(null); setTotpCode('') }}
-                      className="bg-slate-700 hover:bg-slate-600 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
+                      onClick={() => { setTwoFAStep(null); setTotpCode('') }}
+                      className={btnSecondary}
                     >
                       Cancel
                     </button>
                   </div>
                 </form>
-              </div>
-            )}
-
-            {!twoFAStep && user?.twoFactorEnabled && (
-              <div>
-                <div className="flex items-center gap-2 mb-4">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-sm text-emerald-400">2FA is enabled</span>
-                </div>
-                {twoFAStep !== 'disable' && (
-                  <button
-                    onClick={() => setTwoFAStep('disable')}
-                    className="border border-red-500/50 text-red-400 hover:bg-red-500/10 font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-                  >
-                    Disable 2FA
-                  </button>
-                )}
-              </div>
-            )}
-
-            {twoFAStep === 'disable' && (
-              <form onSubmit={handleDisable2FA} className="space-y-3">
-                <p className="text-sm text-slate-400">Enter your current TOTP code to disable 2FA.</p>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
-                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white text-center text-xl tracking-[0.3em] font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  placeholder="000000"
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={twoFALoading || totpCode.length !== 6}
-                    className="flex-1 bg-red-600 hover:bg-red-500 disabled:bg-red-600/50 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-                  >
-                    {twoFALoading ? 'Disabling...' : 'Disable 2FA'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setTwoFAStep(null); setTotpCode('') }}
-                    className="bg-slate-700 hover:bg-slate-600 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
+              )}
+            </div>
           </div>
         )}
 
         {/* Active Sessions */}
-        <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">Active Sessions</h2>
-            {!sessions && (
-              <button
-                onClick={loadSessions}
-                disabled={sessionsLoading}
-                className="text-sm text-emerald-400 hover:text-emerald-300 transition-colors"
-              >
-                {sessionsLoading ? 'Loading...' : 'View Sessions'}
-              </button>
-            )}
-          </div>
-
-          {sessionMessage && (
-            <div
-              className={`mb-4 text-sm rounded-lg p-3 ${
-                sessionMessage.type === 'success'
-                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
-                  : 'bg-red-500/10 border border-red-500/30 text-red-400'
-              }`}
-            >
-              {sessionMessage.text}
-            </div>
-          )}
-
-          {sessions && (
-            <div className="space-y-3">
-              {sessions.map((session) => (
-                <div
-                  key={session.id}
-                  className="flex items-center justify-between bg-slate-700/50 rounded-lg p-3"
-                >
-                  <div>
-                    <p className="text-sm text-slate-200">
-                      {session.isCurrent && (
-                        <span className="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded mr-2">
-                          Current
-                        </span>
-                      )}
-                      Created {new Date(session.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                    </p>
-                  </div>
-                  {!session.isCurrent && (
-                    <button
-                      onClick={() => handleRevokeSession(session.id)}
-                      className="text-xs text-red-400 hover:text-red-300 transition-colors"
-                    >
-                      Revoke
-                    </button>
-                  )}
-                </div>
-              ))}
-              {sessions.length > 1 && (
+        <div className="glass p-5">
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-display text-sm font-semibold text-ink">Active Sessions</h2>
+              {!sessions && (
                 <button
-                  onClick={handleRevokeAll}
-                  className="text-sm text-red-400 hover:text-red-300 transition-colors"
+                  onClick={loadSessions}
+                  disabled={sessionsLoading}
+                  className="text-[12px] text-signal hover:text-signal-hover transition-colors"
                 >
-                  Logout all other devices
+                  {sessionsLoading ? 'Loading...' : 'View Sessions'}
                 </button>
               )}
             </div>
-          )}
+
+            <MessageBanner message={sessionMessage} />
+
+            {sessions && (
+              <div className="space-y-2 mt-3">
+                {sessions.map((session) => (
+                  <div
+                    key={session.id}
+                    className="flex items-center justify-between bg-[rgba(7,9,14,0.4)] rounded-[6px] p-3"
+                  >
+                    <div>
+                      <p className="text-[12px] text-ink-2">
+                        {session.isCurrent && (
+                          <span className="text-[10px] bg-safe/15 text-safe px-2 py-0.5 rounded-[3px] mr-2">
+                            Current
+                          </span>
+                        )}
+                        Created {new Date(session.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                      </p>
+                    </div>
+                    {!session.isCurrent && (
+                      <button
+                        onClick={() => handleRevokeSession(session.id)}
+                        className="text-[11px] text-scam hover:text-scam/80 transition-colors"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {sessions.length > 1 && (
+                  <button
+                    onClick={handleRevokeAll}
+                    className="text-[12px] text-scam hover:text-scam/80 transition-colors"
+                  >
+                    Logout all other devices
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Notification Preferences */}
-        <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold mb-4">Notifications</h2>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-300">Email notifications</p>
-              <p className="text-xs text-slate-500 mt-0.5">Receive alerts for scam verdicts and subscription changes</p>
-            </div>
-            <button
-              onClick={handleToggleNotifications}
-              disabled={notifLoading}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                user?.emailNotifications ? 'bg-emerald-600' : 'bg-slate-600'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  user?.emailNotifications ? 'translate-x-5' : 'translate-x-0'
+        <div className="glass p-5">
+          <div className="relative z-10">
+            <h2 className="font-display text-sm font-semibold text-ink mb-3">Notifications</h2>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[12px] text-ink-2">Email notifications</p>
+                <p className="text-[11px] text-ink-3 mt-0.5">Receive alerts for scam verdicts and subscription changes</p>
+              </div>
+              <button
+                onClick={handleToggleNotifications}
+                disabled={notifLoading}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                  user?.emailNotifications ? 'bg-signal' : 'bg-raised'
                 }`}
-              />
-            </button>
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    user?.emailNotifications ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Account Info Section */}
-        <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold mb-4">Account</h2>
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-400">Tier:</span>
+        <div className="glass p-5">
+          <div className="relative z-10">
+            <h2 className="font-display text-sm font-semibold text-ink mb-3">Account</h2>
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <span className="text-[12px] text-ink-3">Tier:</span>
+                {user?.tier?.toUpperCase() === 'PRO' ? (
+                  <span className="text-[10px] font-semibold bg-signal/15 text-signal px-2.5 py-0.5 rounded-[3px]">
+                    Pro
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-semibold bg-raised text-ink-2 border border-edge-light px-2.5 py-0.5 rounded-[3px]">
+                    Free
+                  </span>
+                )}
+              </div>
+              {memberSince && (
+                <p className="text-[12px] text-ink-3">
+                  Member since: <span className="text-ink-2">{memberSince}</span>
+                </p>
+              )}
               {user?.tier?.toUpperCase() === 'PRO' ? (
-                <span className="text-xs font-semibold bg-emerald-500/20 text-emerald-400 px-2.5 py-0.5 rounded-full">
-                  Pro
-                </span>
+                <button
+                  onClick={handleManageBilling}
+                  disabled={billingLoading}
+                  className={btnSecondary + ' mt-2'}
+                >
+                  {billingLoading ? 'Loading...' : 'Manage Subscription'}
+                </button>
               ) : (
-                <span className="text-xs font-semibold bg-slate-600/50 text-slate-300 px-2.5 py-0.5 rounded-full">
-                  Free
-                </span>
+                <Link
+                  to="/pricing"
+                  className="inline-block mt-2 text-[12px] text-signal hover:text-signal-hover transition-colors"
+                >
+                  Upgrade to Pro for unlimited scans &rarr;
+                </Link>
               )}
             </div>
-            {memberSince && (
-              <p className="text-sm text-slate-400">
-                Member since: <span className="text-slate-200">{memberSince}</span>
-              </p>
-            )}
-            {user?.tier?.toUpperCase() === 'PRO' ? (
-              <button
-                onClick={handleManageBilling}
-                disabled={billingLoading}
-                className="mt-3 bg-slate-700 hover:bg-slate-600 disabled:bg-slate-700/50 disabled:cursor-not-allowed text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-              >
-                {billingLoading ? 'Loading...' : 'Manage Subscription'}
-              </button>
-            ) : (
-              <Link
-                to="/pricing"
-                className="inline-block mt-3 text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
-              >
-                Upgrade to Pro for unlimited scans &rarr;
-              </Link>
-            )}
           </div>
         </div>
 
         {/* Danger Zone */}
-        <div className="bg-slate-800 border border-red-500/30 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-red-400 mb-2">Danger Zone</h2>
-          <p className="text-sm text-slate-400 mb-4">
-            Permanently delete your account and all associated data.
-          </p>
+        <div className="glass p-5" style={{ borderColor: 'rgba(239,68,68,0.2)' }}>
+          <div className="relative z-10">
+            <h2 className="font-display text-sm font-semibold text-scam mb-2">Danger Zone</h2>
+            <p className="text-[12px] text-ink-3 mb-4">
+              Permanently delete your account and all associated data.
+            </p>
 
-          {!showDeleteConfirm ? (
-            <button
-              onClick={() => setShowDeleteConfirm(true)}
-              className="border border-red-500/50 text-red-400 hover:bg-red-500/10 font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-            >
-              Delete Account
-            </button>
-          ) : (
-            <div className="bg-red-500/5 border border-red-500/20 rounded-lg p-4 space-y-3">
-              <p className="text-sm text-red-300">
-                Are you sure? This will permanently delete your account, all scan history, and
-                cancel any active subscriptions. This cannot be undone.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={handleDeleteAccount}
-                  disabled={isDeleting}
-                  className="bg-red-600 hover:bg-red-500 disabled:bg-red-600/50 disabled:cursor-not-allowed text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-                >
-                  {isDeleting ? 'Deleting...' : 'Yes, Delete My Account'}
-                </button>
-                <button
-                  onClick={() => setShowDeleteConfirm(false)}
-                  disabled={isDeleting}
-                  className="bg-slate-700 hover:bg-slate-600 text-white font-medium px-5 py-2 rounded-lg text-sm transition-colors"
-                >
-                  Cancel
-                </button>
+            {!showDeleteConfirm ? (
+              <button
+                onClick={() => setShowDeleteConfirm(true)}
+                className={btnDanger}
+              >
+                Delete Account
+              </button>
+            ) : (
+              <div className="bg-scam/5 border border-scam/15 rounded-[6px] p-4 space-y-3">
+                <p className="text-[12px] text-scam/80">
+                  Are you sure? This will permanently delete your account, all scan history, and
+                  cancel any active subscriptions. This cannot be undone.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleDeleteAccount}
+                    disabled={isDeleting}
+                    className="font-display font-semibold text-[12px] tracking-[1px] uppercase text-white bg-scam hover:bg-scam/80 disabled:opacity-50 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer"
+                  >
+                    {isDeleting ? 'Deleting...' : 'Yes, Delete My Account'}
+                  </button>
+                  <button
+                    onClick={() => setShowDeleteConfirm(false)}
+                    disabled={isDeleting}
+                    className={btnSecondary}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>

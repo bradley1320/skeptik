@@ -17,6 +17,9 @@ const PRO_FEATURES = [
   'Priority support',
 ]
 
+const btnPrimary = 'w-full font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] py-2.5 transition-colors cursor-pointer'
+const btnSecondary = 'w-full font-display font-semibold text-[13px] tracking-[1px] uppercase text-ink-2 bg-raised hover:bg-surface rounded-[6px] py-2.5 transition-colors cursor-pointer'
+
 export default function Pricing() {
   const { user } = useAuth()
   const [checkoutLoading, setCheckoutLoading] = useState(false)
@@ -62,103 +65,99 @@ export default function Pricing() {
   }
 
   return (
-    <div className="text-white py-16 md:py-24">
-      <div className="max-w-4xl mx-auto px-4">
-        <div className="text-center mb-14">
-          <h1 className="text-4xl md:text-5xl font-bold mb-4">Choose Your Plan</h1>
-          <p className="text-lg text-slate-300">
-            Start free, upgrade when you need more
-          </p>
+    <div className="py-16 md:py-24">
+      <div className="max-w-[720px] mx-auto px-6">
+        <div className="text-center mb-12">
+          <h1 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">Choose Your Plan</h1>
+          <p className="text-ink-2">Start free, upgrade when you need more.</p>
         </div>
 
         {error && (
-          <div className="mb-8 bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400 text-center">
+          <div className="mb-8 bg-scam/10 border border-scam/20 rounded-[6px] p-3 text-scam text-sm text-center">
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* Free Card */}
-          <div className="bg-slate-800 border border-slate-700 rounded-xl p-8 flex flex-col">
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-1">Free</h2>
-              <p className="text-3xl font-bold">
-                $0<span className="text-base font-normal text-slate-400">/month</span>
-              </p>
-            </div>
-
-            <ul className="space-y-3 text-slate-300 mb-8 flex-1">
-              {FREE_FEATURES.map((feature) => (
-                <li key={feature} className="flex items-center gap-2">
-                  <span className="text-emerald-400">&#10003;</span> {feature}
-                </li>
-              ))}
-            </ul>
-
-            {isLoggedIn && !isPro ? (
-              <div className="text-center py-2.5 text-sm font-medium text-slate-400 border border-slate-600 rounded-lg">
-                Current Plan
+          <div className="glass p-6 flex flex-col">
+            <div className="relative z-10 flex flex-col flex-1">
+              <div className="mb-5">
+                <h2 className="font-display text-lg font-semibold text-ink mb-1">Free</h2>
+                <p className="text-2xl font-bold text-ink">
+                  $0<span className="text-sm font-normal text-ink-3">/month</span>
+                </p>
               </div>
-            ) : !isLoggedIn ? (
-              <Link
-                to="/signup"
-                className="block text-center bg-slate-700 hover:bg-slate-600 text-white font-medium px-6 py-2.5 rounded-lg transition-colors"
-              >
-                Get Started Free
-              </Link>
-            ) : null}
+
+              <ul className="space-y-2.5 text-sm text-ink-2 mb-6 flex-1">
+                {FREE_FEATURES.map((feature) => (
+                  <li key={feature} className="flex items-center gap-2">
+                    <span className="text-ink-3">&#10003;</span> {feature}
+                  </li>
+                ))}
+              </ul>
+
+              {isLoggedIn && !isPro ? (
+                <div className="text-center py-2.5 text-[13px] font-medium text-ink-2 border border-edge-light rounded-[6px]">
+                  Current Plan
+                </div>
+              ) : !isLoggedIn ? (
+                <Link to="/signup" className={btnSecondary + ' block text-center'}>
+                  Get Started Free
+                </Link>
+              ) : null}
+            </div>
           </div>
 
           {/* Pro Card */}
-          <div className="bg-slate-800 border-2 border-emerald-500/50 rounded-xl p-8 relative flex flex-col">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-xs font-semibold px-3 py-1 rounded-full">
-              POPULAR
+          <div className="glass p-6 flex flex-col relative border-signal/30" style={{ borderColor: 'rgba(59,130,246,0.3)' }}>
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-signal text-white text-[10px] font-display font-semibold tracking-[1px] uppercase px-3 py-1 rounded-[3px]">
+              Popular
             </div>
 
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-1">Pro</h2>
-              <p className="text-3xl font-bold">
-                $9<span className="text-base font-normal text-slate-400">/month</span>
-              </p>
-            </div>
-
-            <ul className="space-y-3 text-slate-300 mb-8 flex-1">
-              {PRO_FEATURES.map((feature) => (
-                <li key={feature} className="flex items-center gap-2">
-                  <span className="text-emerald-400">&#10003;</span> {feature}
-                </li>
-              ))}
-            </ul>
-
-            {isLoggedIn && isPro ? (
-              <div className="space-y-3">
-                <div className="text-center py-2.5 text-sm font-medium text-emerald-400 border border-emerald-500/30 rounded-lg">
-                  Current Plan
-                </div>
-                <button
-                  onClick={handleManageBilling}
-                  disabled={portalLoading}
-                  className="w-full bg-slate-700 hover:bg-slate-600 disabled:bg-slate-700/50 disabled:cursor-not-allowed text-white font-medium px-6 py-2.5 rounded-lg text-sm transition-colors"
-                >
-                  {portalLoading ? 'Loading...' : 'Manage Subscription'}
-                </button>
+            <div className="relative z-10 flex flex-col flex-1">
+              <div className="mb-5">
+                <h2 className="font-display text-lg font-semibold text-ink mb-1">Pro</h2>
+                <p className="text-2xl font-bold text-ink">
+                  $9<span className="text-sm font-normal text-ink-3">/month</span>
+                </p>
               </div>
-            ) : isLoggedIn && !isPro ? (
-              <button
-                onClick={handleUpgrade}
-                disabled={checkoutLoading}
-                className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 disabled:cursor-not-allowed text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
-              >
-                {checkoutLoading ? 'Loading...' : 'Upgrade to Pro'}
-              </button>
-            ) : (
-              <Link
-                to="/signup"
-                className="block text-center bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
-              >
-                Sign Up for Pro
-              </Link>
-            )}
+
+              <ul className="space-y-2.5 text-sm text-ink-2 mb-6 flex-1">
+                {PRO_FEATURES.map((feature) => (
+                  <li key={feature} className="flex items-center gap-2">
+                    <span className="text-signal">&#10003;</span> {feature}
+                  </li>
+                ))}
+              </ul>
+
+              {isLoggedIn && isPro ? (
+                <div className="space-y-3">
+                  <div className="text-center py-2.5 text-[13px] font-medium text-signal border border-signal/30 rounded-[6px]">
+                    Current Plan
+                  </div>
+                  <button
+                    onClick={handleManageBilling}
+                    disabled={portalLoading}
+                    className={btnSecondary}
+                  >
+                    {portalLoading ? 'Loading...' : 'Manage Subscription'}
+                  </button>
+                </div>
+              ) : isLoggedIn && !isPro ? (
+                <button
+                  onClick={handleUpgrade}
+                  disabled={checkoutLoading}
+                  className={btnPrimary}
+                >
+                  {checkoutLoading ? 'Loading...' : 'Upgrade to Pro'}
+                </button>
+              ) : (
+                <Link to="/signup" className={btnPrimary + ' block text-center'}>
+                  Sign Up for Pro
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </div>

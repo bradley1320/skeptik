@@ -16,7 +16,7 @@ describe('ScanForm', () => {
 
   it('renders text mode by default', () => {
     render(<ScanForm {...defaultProps} />)
-    expect(screen.getByPlaceholderText(/Paste a job posting/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Paste the full text/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Analyze Posting' })).toBeInTheDocument()
   })
 
@@ -28,7 +28,7 @@ describe('ScanForm', () => {
   it('calls onScan with text on valid submission', () => {
     const onScan = vi.fn()
     render(<ScanForm {...defaultProps} onScan={onScan} />)
-    fireEvent.change(screen.getByPlaceholderText(/Paste a job posting/), {
+    fireEvent.change(screen.getByPlaceholderText(/Paste the full text/), {
       target: { value: 'This is a job posting to check' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Posting' }))
@@ -37,7 +37,7 @@ describe('ScanForm', () => {
 
   it('shows loading state when isLoading is true', () => {
     render(<ScanForm {...defaultProps} isLoading={true} />)
-    expect(screen.getByText('Analyzing...')).toBeInTheDocument()
+    expect(screen.getByText('Scanning...')).toBeInTheDocument()
   })
 
   it('allows URL mode for all users', () => {

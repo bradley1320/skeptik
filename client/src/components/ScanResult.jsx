@@ -2,94 +2,49 @@ import { HiQuestionMarkCircle } from 'react-icons/hi'
 
 const VERDICT_CONFIG = {
   safe: {
-    label: 'Looks Safe',
-    bgClass: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30',
-    ringClass: 'text-emerald-500',
+    label: 'Low Risk',
+    flagsHeading: 'No indicators found',
+    scoreClass: 'text-safe',
+    glassClass: 'glass-safe',
   },
   suspicious: {
-    label: 'Suspicious',
-    bgClass: 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
-    ringClass: 'text-amber-500',
+    label: 'Elevated Risk',
+    flagsHeading: 'Indicators detected',
+    scoreClass: 'text-warn',
+    glassClass: 'glass-warn',
   },
   likely_scam: {
-    label: 'Likely Scam',
-    bgClass: 'bg-orange-500/20 text-orange-400 border border-orange-500/30',
-    ringClass: 'text-orange-500',
+    label: 'High Risk',
+    flagsHeading: 'Multiple indicators detected',
+    scoreClass: 'text-danger',
+    glassClass: 'glass-danger',
   },
   scam: {
-    label: 'Scam Detected',
-    bgClass: 'bg-red-500/20 text-red-400 border border-red-500/30',
-    ringClass: 'text-red-500',
+    label: 'Critical Risk',
+    flagsHeading: 'Significant amount of indicators detected',
+    scoreClass: 'text-scam',
+    glassClass: 'glass-scam',
   },
   inconclusive: {
     label: 'Inconclusive',
-    bgClass: 'bg-slate-500/20 text-slate-400 border border-slate-500/30',
-    ringClass: 'text-slate-500',
+    flagsHeading: '',
+    scoreClass: 'text-ink-2',
+    glassClass: '',
   },
 }
 
-const SEVERITY_CONFIG = {
-  low: { label: 'Low', dotClass: 'bg-blue-400' },
-  medium: { label: 'Medium', dotClass: 'bg-amber-400' },
-  high: { label: 'High', dotClass: 'bg-orange-500' },
-  critical: { label: 'Critical', dotClass: 'bg-red-500' },
+const SEVERITY_BADGE = {
+  critical: 'bg-[rgba(239,68,68,0.2)] text-scam border border-[rgba(239,68,68,0.15)]',
+  high: 'bg-[rgba(249,115,22,0.12)] text-danger border border-[rgba(249,115,22,0.1)]',
+  medium: 'bg-[rgba(251,191,36,0.08)] text-warn border border-[rgba(251,191,36,0.08)]',
+  low: 'bg-[rgba(228,232,237,0.04)] text-ink-3 border border-[rgba(228,232,237,0.04)]',
 }
 
-function ScoreRing({ score, colorClass }) {
-  const circumference = 2 * Math.PI * 45
-  const offset = circumference - (score / 100) * circumference
-
-  return (
-    <div className="relative inline-flex items-center justify-center">
-      <svg className="w-32 h-32" viewBox="0 0 100 100">
-        <circle
-          cx="50"
-          cy="50"
-          r="45"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="8"
-          className="text-slate-700"
-        />
-        <circle
-          cx="50"
-          cy="50"
-          r="45"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="8"
-          className={colorClass}
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          transform="rotate(-90 50 50)"
-          style={{ transition: 'stroke-dashoffset 0.8s ease-out' }}
-        />
-      </svg>
-      <span className="absolute text-3xl font-bold text-white">{score}</span>
-    </div>
-  )
-}
-
-function FlagCard({ flag }) {
-  const severity = SEVERITY_CONFIG[flag.severity] || SEVERITY_CONFIG.medium
-
-  return (
-    <div className="bg-slate-800/50 border border-slate-700 rounded-lg p-4 space-y-2">
-      <div className="flex items-center gap-2">
-        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${severity.dotClass}`} />
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-          {severity.label}
-        </span>
-      </div>
-      <p className="text-slate-200 text-sm">{flag.description}</p>
-      {flag.evidence && (
-        <blockquote className="bg-slate-700/50 rounded px-3 py-2 text-xs text-slate-400 italic border-l-2 border-slate-600 line-clamp-3">
-          {flag.evidence}
-        </blockquote>
-      )}
-    </div>
-  )
+const SEVERITY_LABELS = {
+  critical: 'crit',
+  high: 'high',
+  medium: 'med',
+  low: 'low',
 }
 
 function formatDate(dateString) {
@@ -110,67 +65,77 @@ function ScanResult({ result }) {
   if (!result) return null
 
   const { trustScore, verdict, flags, metadata } = result
-  const verdictConfig = VERDICT_CONFIG[verdict] || VERDICT_CONFIG.inconclusive
+  const config = VERDICT_CONFIG[verdict] || VERDICT_CONFIG.inconclusive
 
-  // Inconclusive state - distinct muted design, no score
+  // Inconclusive state
   if (verdict === 'inconclusive') {
     return (
-      <div className="animate-fade-in bg-slate-800 border border-slate-700 rounded-xl p-6 text-center space-y-4">
-        <HiQuestionMarkCircle className="mx-auto text-slate-400 w-16 h-16" />
-        <h3 className="text-xl font-semibold text-slate-300">Analysis Inconclusive</h3>
-        <p className="text-slate-400">
-          {metadata?.error || 'We could not determine a result for this input.'}
-        </p>
-        <p className="text-sm text-slate-500">
-          Try pasting the job posting text directly instead.
-        </p>
+      <div className="glass w-full p-6 mt-6 text-center animate-fade-in">
+        <div className="relative z-10">
+          <HiQuestionMarkCircle className="mx-auto text-ink-2 w-12 h-12 mb-3" />
+          <h3 className="text-lg font-display font-semibold text-ink">Analysis Inconclusive</h3>
+          <p className="text-ink-2 text-sm mt-2">
+            {metadata?.error || 'Insufficient content for analysis. Paste the full job posting text for best results.'}
+          </p>
+        </div>
       </div>
     )
   }
 
-  // Normal result state
   return (
-    <div className="animate-fade-in space-y-6">
-      {/* Score and verdict */}
-      <div className="bg-slate-800 border border-slate-700 rounded-xl p-6 flex flex-col items-center gap-4">
-        <ScoreRing score={trustScore} colorClass={verdictConfig.ringClass} />
-        <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-semibold ${verdictConfig.bgClass}`}>
-          {verdictConfig.label}
-        </span>
-      </div>
+    <div className={`glass ${config.glassClass} w-full p-6 mt-6 animate-fade-in`}>
+      <div className="relative z-10">
+        {/* Score + verdict */}
+        <div className="flex items-baseline gap-4 mb-5">
+          <span className={`font-display font-extrabold text-[48px] leading-none ${config.scoreClass}`}>
+            {trustScore}
+          </span>
+          <span className={`font-mono text-[12px] font-medium tracking-[1px] uppercase ${config.scoreClass}`}>
+            {config.label}
+          </span>
+        </div>
 
-      {/* Red flags */}
-      <div className="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-4">
-        <h3 className="text-lg font-semibold text-slate-200">
-          {flags && flags.length > 0 ? 'Red Flags Found' : 'No Red Flags Detected'}
-        </h3>
+        {/* Flags */}
         {flags && flags.length > 0 ? (
-          <div className="space-y-3">
-            {flags.map((flag, i) => (
-              <FlagCard key={`${flag.rule}-${i}`} flag={flag} />
-            ))}
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium text-ink mb-1">{config.flagsHeading}</h3>
+            {flags.map((flag, i) => {
+              const badgeClass = SEVERITY_BADGE[flag.severity] || SEVERITY_BADGE.medium
+              const label = SEVERITY_LABELS[flag.severity] || flag.severity
+              return (
+                <div key={`${flag.rule}-${i}`} className="flex items-start gap-2.5">
+                  <span className={`font-mono text-[10px] font-medium tracking-[0.5px] uppercase px-1.5 py-0.5 rounded-[3px] whitespace-nowrap mt-[3px] ${badgeClass}`}>
+                    {label}
+                  </span>
+                  <div className="min-w-0">
+                    <span className="text-[13px] leading-snug text-ink-2">{flag.description}</span>
+                    {flag.evidence && (
+                      <p className="text-[11px] text-ink-3 mt-0.5 truncate">&ldquo;{flag.evidence}&rdquo;</p>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         ) : (
-          <p className="text-slate-400 text-sm">
-            No red flags detected in this posting.
+          <div>
+            <h3 className="text-sm font-medium text-ink">{config.flagsHeading}</h3>
+          </div>
+        )}
+
+        {/* Metadata */}
+        {metadata && (
+          <p className="text-center text-[11px] text-ink-3 font-mono mt-5">
+            Scanned {formatDate(metadata.analyzedAt)}
+            {metadata.rulesChecked != null && ` \u00B7 ${metadata.rulesChecked} rules`}
+            {metadata.flagsFound != null && ` \u00B7 ${metadata.flagsFound} indicators`}
           </p>
         )}
-      </div>
 
-      {/* Metadata footer */}
-      {metadata && (
-        <p className="text-center text-xs text-slate-500">
-          Analyzed on {formatDate(metadata.analyzedAt)}
-          {metadata.rulesChecked != null && ` \u2022 ${metadata.rulesChecked} rules checked`}
-          {metadata.flagsFound != null && ` \u2022 ${metadata.flagsFound} flags found`}
+        <p className="text-center text-[11px] text-ink-3 leading-relaxed mt-3">
+          Automated analysis — not a substitute for personal judgment.
         </p>
-      )}
-
-      {/* Advisory disclaimer */}
-      <p className="text-center text-xs text-slate-500 leading-relaxed">
-        This analysis is for educational purposes only and is not a guarantee.
-        Always use your own judgment before applying to or accepting any job offer.
-      </p>
+      </div>
     </div>
   )
 }

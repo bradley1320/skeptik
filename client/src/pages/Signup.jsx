@@ -5,10 +5,13 @@ import { useAuth } from '../hooks/useAuth'
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 const ERROR_MESSAGES = {
-  EMAIL_EXISTS: 'An account with this email already exists.',
-  EMAIL_EXISTS_LOCAL: 'An account with this email already exists. Please log in with your password.',
-  UNKNOWN_ERROR: 'Something went wrong. Please try again.',
+  EMAIL_EXISTS: 'Account already exists.',
+  EMAIL_EXISTS_LOCAL: 'Account already exists. Log in with your password.',
+  UNKNOWN_ERROR: 'Request failed. Please retry.',
 }
+
+const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2.5 text-ink placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
+const btnPrimary = 'w-full font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] py-2.5 transition-colors cursor-pointer'
 
 export default function Signup() {
   const { register, googleLogin, user, isLoading: authLoading } = useAuth()
@@ -24,7 +27,6 @@ export default function Signup() {
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || user) return
-
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true
@@ -42,9 +44,7 @@ export default function Signup() {
         })
       }
     }
-    script.onerror = () => {
-      console.warn('Failed to load Google Sign-In SDK')
-    }
+    script.onerror = () => console.warn('Failed to load Google Sign-In SDK')
     document.head.appendChild(script)
     return () => { script.remove() }
   }, [user])
@@ -64,8 +64,8 @@ export default function Signup() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-signal" />
       </div>
     )
   }
@@ -74,29 +74,22 @@ export default function Signup() {
 
   if (registered) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 flex items-center justify-center px-4">
-        <div className="w-full max-w-md">
-          <div className="text-center mb-8">
-            <Link to="/" className="inline-flex items-center gap-2">
-              <span className="text-2xl" role="img" aria-label="shield">&#x1F6E1;</span>
-              <span className="text-xl font-bold tracking-tight text-white">Skeptik</span>
-            </Link>
-          </div>
-          <div className="bg-slate-800 border border-slate-700 rounded-xl p-8 text-center">
-            <div className="w-14 h-14 bg-emerald-600/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-emerald-400 text-2xl">&#10003;</span>
+      <div className="flex items-center justify-center px-6 py-16 min-h-[calc(100vh-60px)]">
+        <div className="w-full max-w-[400px]">
+          <div className="glass p-6">
+            <div className="relative z-10 text-center">
+              <div className="w-12 h-12 bg-safe/15 rounded-[6px] flex items-center justify-center mx-auto mb-4">
+                <span className="text-safe text-xl">&#10003;</span>
+              </div>
+              <h1 className="font-display text-xl font-bold text-ink mb-3">Verify your email</h1>
+              <p className="text-ink-2 text-sm mb-5">
+                Verification link sent to <span className="text-ink font-medium">{email}</span>.
+                Verify before logging in.
+              </p>
+              <Link to="/login" className={btnPrimary + ' inline-block text-center'}>
+                Go to Login
+              </Link>
             </div>
-            <h1 className="text-2xl font-bold text-white mb-3">Check your email</h1>
-            <p className="text-slate-400 text-sm mb-6">
-              We sent a verification link to <span className="text-white font-medium">{email}</span>.
-              Please verify your email before logging in.
-            </p>
-            <Link
-              to="/login"
-              className="inline-block bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
-            >
-              Go to Login
-            </Link>
           </div>
         </div>
       </div>
@@ -136,99 +129,83 @@ export default function Signup() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2">
-            <span className="text-2xl" role="img" aria-label="shield">&#x1F6E1;</span>
-            <span className="text-xl font-bold tracking-tight text-white">Skeptik</span>
-          </Link>
-        </div>
+    <div className="flex items-center justify-center px-6 py-16 min-h-[calc(100vh-60px)]">
+      <div className="w-full max-w-[400px]">
+        <div className="glass p-6">
+          <div className="relative z-10">
+            <h1 className="font-display text-xl font-bold text-ink mb-5 text-center">
+              Create Account
+            </h1>
 
-        <div className="bg-slate-800 border border-slate-700 rounded-xl p-8">
-          <h1 className="text-2xl font-bold text-white mb-6 text-center">Create Account</h1>
-
-          {error && (
-            <div className="mb-4 bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm text-center">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-300 mb-1">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                placeholder="you@example.com"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-300 mb-1">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                placeholder="At least 8 characters"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-300 mb-1">
-                Confirm Password
-              </label>
-              <input
-                id="confirmPassword"
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                placeholder="Confirm your password"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors"
-            >
-              {isLoading ? 'Creating account...' : 'Create Account'}
-            </button>
-          </form>
-
-          {GOOGLE_CLIENT_ID && (
-            <>
-              <div className="relative my-6">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-600" />
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="bg-slate-800 px-3 text-slate-400">or</span>
-                </div>
+            {error && (
+              <div className="mb-4 bg-scam/10 border border-scam/20 rounded-[6px] p-3 text-scam text-sm text-center">
+                {error}
               </div>
-              <div ref={googleBtnRef} className="flex justify-center" />
-            </>
-          )}
+            )}
 
-          <p className="mt-6 text-center text-sm text-slate-400">
-            Already have an account?{' '}
-            <Link to="/login" className="text-emerald-400 hover:text-emerald-300 font-medium">
-              Log in
-            </Link>
-          </p>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="email" className="block text-[12px] font-medium text-ink-2 mb-1">Email</label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputClass}
+                  placeholder="you@example.com"
+                />
+              </div>
+              <div>
+                <label htmlFor="password" className="block text-[12px] font-medium text-ink-2 mb-1">Password</label>
+                <input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={inputClass}
+                  placeholder="At least 8 characters"
+                />
+              </div>
+              <div>
+                <label htmlFor="confirmPassword" className="block text-[12px] font-medium text-ink-2 mb-1">Confirm Password</label>
+                <input
+                  id="confirmPassword"
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className={inputClass}
+                  placeholder="Confirm your password"
+                />
+              </div>
+              <button type="submit" disabled={isLoading} className={btnPrimary}>
+                {isLoading ? 'Creating account...' : 'Create Account'}
+              </button>
+            </form>
+
+            {GOOGLE_CLIENT_ID && (
+              <>
+                <div className="relative my-5">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-edge" />
+                  </div>
+                  <div className="relative flex justify-center text-[11px]">
+                    <span className="bg-glass-bg px-3 text-ink-3">or</span>
+                  </div>
+                </div>
+                <div ref={googleBtnRef} className="flex justify-center" />
+              </>
+            )}
+
+            <p className="mt-5 text-center text-[12px] text-ink-3">
+              Already have an account?{' '}
+              <Link to="/login" className="text-signal hover:text-signal-hover font-medium transition-colors">
+                Log in
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>

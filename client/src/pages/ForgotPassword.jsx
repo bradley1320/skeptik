@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { forgotPassword } from '../services/auth'
 
+const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2.5 text-ink placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
+const btnPrimary = 'w-full font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] py-2.5 transition-colors cursor-pointer'
+
 export default function ForgotPassword() {
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
@@ -16,83 +19,70 @@ export default function ForgotPassword() {
       await forgotPassword(email)
       setSubmitted(true)
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.')
+      setError(err.message || 'Request failed. Please retry.')
     } finally {
       setIsLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2">
-            <span className="text-2xl" role="img" aria-label="shield">&#x1F6E1;</span>
-            <span className="text-xl font-bold tracking-tight text-white">Skeptik</span>
-          </Link>
-        </div>
-
-        <div className="bg-slate-800 border border-slate-700 rounded-xl p-8">
-          {submitted ? (
-            <div className="text-center">
-              <div className="text-4xl mb-4">&#x2709;</div>
-              <h1 className="text-2xl font-bold text-white mb-2">Check Your Email</h1>
-              <p className="text-slate-400 mb-6">
-                If an account with that email exists, we've sent a password reset link.
-              </p>
-              <Link
-                to="/login"
-                className="inline-block text-emerald-400 hover:text-emerald-300 font-medium"
-              >
-                Back to Log In
-              </Link>
-            </div>
-          ) : (
-            <>
-              <h1 className="text-2xl font-bold text-white mb-2 text-center">Forgot Password</h1>
-              <p className="text-slate-400 text-sm text-center mb-6">
-                Enter your email and we'll send you a reset link.
-              </p>
-
-              {error && (
-                <div className="mb-4 bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm text-center">
-                  {error}
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-slate-300 mb-1">
-                    Email
-                  </label>
-                  <input
-                    id="email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                    placeholder="you@example.com"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-600/50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors"
+    <div className="flex items-center justify-center px-6 py-16 min-h-[calc(100vh-60px)]">
+      <div className="w-full max-w-[400px]">
+        <div className="glass p-6">
+          <div className="relative z-10">
+            {submitted ? (
+              <div className="text-center">
+                <h1 className="font-display text-xl font-bold text-ink mb-3">Check your email</h1>
+                <p className="text-ink-2 text-sm mb-5">
+                  If this email is registered, a reset link has been sent.
+                </p>
+                <Link
+                  to="/login"
+                  className="text-signal hover:text-signal-hover font-medium transition-colors"
                 >
-                  {isLoading ? 'Sending...' : 'Send Reset Link'}
-                </button>
-              </form>
-
-              <p className="mt-6 text-center text-sm text-slate-400">
-                Remember your password?{' '}
-                <Link to="/login" className="text-emerald-400 hover:text-emerald-300 font-medium">
-                  Log in
+                  Back to Log In
                 </Link>
-              </p>
-            </>
-          )}
+              </div>
+            ) : (
+              <>
+                <h1 className="font-display text-xl font-bold text-ink mb-2 text-center">Forgot Password</h1>
+                <p className="text-ink-2 text-sm text-center mb-5">
+                  Enter your email to receive a reset link.
+                </p>
+
+                {error && (
+                  <div className="mb-4 bg-scam/10 border border-scam/20 rounded-[6px] p-3 text-scam text-sm text-center">
+                    {error}
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div>
+                    <label htmlFor="email" className="block text-[12px] font-medium text-ink-2 mb-1">Email</label>
+                    <input
+                      id="email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className={inputClass}
+                      placeholder="you@example.com"
+                    />
+                  </div>
+                  <button type="submit" disabled={isLoading} className={btnPrimary}>
+                    {isLoading ? 'Sending...' : 'Send Reset Link'}
+                  </button>
+                </form>
+
+                <p className="mt-5 text-center text-[12px] text-ink-3">
+                  Remember your password?{' '}
+                  <Link to="/login" className="text-signal hover:text-signal-hover font-medium transition-colors">
+                    Log in
+                  </Link>
+                </p>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

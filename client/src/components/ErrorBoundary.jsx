@@ -19,13 +19,13 @@ export default class ErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-900 flex items-center justify-center px-4">
+        <div className="min-h-screen flex items-center justify-center px-6">
           <div className="text-center">
-            <h1 className="text-2xl font-bold text-white mb-3">Something went wrong</h1>
-            <p className="text-slate-400 mb-6">An unexpected error occurred. Please try refreshing the page.</p>
+            <h1 className="font-display text-xl font-bold text-ink mb-3">Something went wrong</h1>
+            <p className="text-ink-2 text-sm mb-6">An unexpected error occurred. Please try refreshing the page.</p>
             <button
               onClick={() => { this.setState({ hasError: false }); window.location.href = '/' }}
-              className="inline-block bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition-colors"
+              className="inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover rounded-[6px] px-6 py-2.5 transition-colors cursor-pointer"
             >
               Go Home
             </button>

@@ -23,26 +23,26 @@ export default function VerificationBanner() {
   }
 
   return (
-    <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-3">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-4 flex-wrap">
-        <p className="text-sm text-amber-300">
-          Please verify your email address. Check your inbox for a verification link.
+    <div className="bg-warn/10 border-b border-warn/20 px-4 py-3">
+      <div className="max-w-[720px] mx-auto flex items-center justify-between gap-4 flex-wrap">
+        <p className="text-sm text-warn">
+          Email not verified. Check your inbox or resend below.
         </p>
         <div className="flex items-center gap-3">
           {sent ? (
-            <span className="text-sm text-emerald-400">Email sent!</span>
+            <span className="text-sm text-safe">Sent.</span>
           ) : (
             <button
               onClick={handleResend}
               disabled={sending}
-              className="text-sm font-medium text-amber-300 hover:text-amber-200 underline disabled:opacity-50"
+              className="text-sm font-medium text-warn hover:text-warn/80 underline disabled:opacity-50"
             >
-              {sending ? 'Sending...' : 'Resend email'}
+              {sending ? 'Sending...' : 'Resend'}
             </button>
           )}
           <button
             onClick={() => setDismissed(true)}
-            className="text-amber-400/60 hover:text-amber-300 text-lg leading-none"
+            className="text-warn/60 hover:text-warn text-lg leading-none"
             aria-label="Dismiss"
           >
             &times;

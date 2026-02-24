@@ -17,8 +17,8 @@ describe('ScanResult', () => {
     }
     render(<ScanResult result={result} />)
     expect(screen.getByText('85')).toBeInTheDocument()
-    expect(screen.getByText('Looks Safe')).toBeInTheDocument()
-    expect(screen.getByText('No Red Flags Detected')).toBeInTheDocument()
+    expect(screen.getByText('Low Risk')).toBeInTheDocument()
+    expect(screen.getByText('No indicators found')).toBeInTheDocument()
   })
 
   it('renders score and verdict for a scam result with flags', () => {
@@ -33,11 +33,11 @@ describe('ScanResult', () => {
     }
     render(<ScanResult result={result} />)
     expect(screen.getByText('15')).toBeInTheDocument()
-    expect(screen.getByText('Scam Detected')).toBeInTheDocument()
-    expect(screen.getByText('Red Flags Found')).toBeInTheDocument()
+    expect(screen.getByText('Critical Risk')).toBeInTheDocument()
+    expect(screen.getByText('Significant amount of indicators detected')).toBeInTheDocument()
     expect(screen.getByText('Requires upfront payment')).toBeInTheDocument()
     expect(screen.getByText('Vague job description')).toBeInTheDocument()
-    expect(screen.getByText('Send $200 to start')).toBeInTheDocument()
+    expect(screen.getByText(/Send \$200 to start/)).toBeInTheDocument()
   })
 
   it('renders inconclusive state without score', () => {
@@ -61,6 +61,6 @@ describe('ScanResult', () => {
       metadata: { analyzedAt: '2025-01-15T12:00:00Z' },
     }
     render(<ScanResult result={result} />)
-    expect(screen.getByText(/educational purposes only/)).toBeInTheDocument()
+    expect(screen.getByText(/not a substitute for personal judgment/)).toBeInTheDocument()
   })
 })
