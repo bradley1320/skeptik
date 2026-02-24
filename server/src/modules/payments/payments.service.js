@@ -36,7 +36,7 @@ class PaymentsService {
   }
 
   async createCheckoutSession(userId) {
-    console.log(`[CHECKOUT] Starting for user ${userId}`);
+    console.log('[CHECKOUT] Starting checkout session');
 
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
@@ -47,13 +47,13 @@ class PaymentsService {
     }
 
     let stripeCustomerId = user.stripeCustomerId;
-    console.log(`[CHECKOUT] DB stripeCustomerId: ${stripeCustomerId}`);
+    console.log('[CHECKOUT] Checking existing customer');
 
     // Verify existing customer is valid, or create a new one
     if (stripeCustomerId) {
       try {
         await stripe.customers.retrieve(stripeCustomerId);
-        console.log(`[CHECKOUT] Customer valid: ${stripeCustomerId}`);
+        console.log('[CHECKOUT] Customer valid');
       } catch (err) {
         console.log(`[CHECKOUT] Customer invalid: ${err.message} — clearing from DB`);
         await this.prisma.user.update({
@@ -65,14 +65,14 @@ class PaymentsService {
     }
 
     if (!stripeCustomerId) {
-      console.log(`[CHECKOUT] Creating new Stripe customer for ${user.email}`);
+      console.log('[CHECKOUT] Creating new Stripe customer');
       const customer = await stripe.customers.create({ email: user.email, metadata: { userId } });
       stripeCustomerId = customer.id;
       await this.prisma.user.update({
         where: { id: userId },
         data: { stripeCustomerId },
       });
-      console.log(`[CHECKOUT] New customer created: ${stripeCustomerId}`);
+      console.log('[CHECKOUT] New customer created');
     }
 
     const session = await stripe.checkout.sessions.create({

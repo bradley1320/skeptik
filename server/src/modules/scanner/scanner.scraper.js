@@ -38,6 +38,34 @@ function isBlockedIP(ip) {
 }
 
 /**
+ * Check if a hostname is blocked (localhost variants, metadata services, raw IPs).
+ */
+function isBlockedHostname(hostname) {
+  const lower = hostname.toLowerCase();
+
+  // Block localhost variants
+  if (lower === 'localhost' || lower.endsWith('.localhost')) return true;
+  if (lower === 'localhost.localdomain') return true;
+  if (lower === '0.0.0.0') return true;
+
+  // Block metadata service hostnames
+  if (lower === 'metadata.google.internal') return true;
+  if (lower === 'instance-data') return true;
+
+  // Block direct IP addresses in hostname (various representations)
+  if (/^(\d+\.){0,3}\d+$/.test(hostname)) return true;  // Dotted decimal / short form
+  if (/^0x[0-9a-f]+$/i.test(hostname)) return true;      // Hex
+  if (/^0[0-7]+$/.test(hostname)) return true;            // Octal
+  if (/^\d+$/.test(hostname)) return true;                // Single decimal number
+
+  // Block IPv6 in hostname
+  if (hostname.includes(':')) return true;
+  if (/^\[[\da-f:]+\]$/i.test(hostname)) return true;
+
+  return false;
+}
+
+/**
  * Create an HTTP(S) agent that pins connections to a specific IP address.
  * This prevents DNS rebinding attacks by ensuring the resolved IP is used.
  */
@@ -123,9 +151,9 @@ async function scrapeUrl(url) {
     return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
   }
 
-  // 3. Block known dangerous hostnames
+  // 3. Block known dangerous hostnames (localhost variants, raw IPs, metadata services)
   const hostname = parsed.hostname.toLowerCase();
-  if (hostname === 'localhost' || hostname === '0.0.0.0') {
+  if (isBlockedHostname(hostname)) {
     return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
   }
 
@@ -190,8 +218,13 @@ async function scrapeUrl(url) {
         return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
       }
 
+      // Block HTTPS→HTTP protocol downgrade (attacker can redirect to http://169.254.169.254)
+      if (parsed.protocol === 'https:' && redirectParsed.protocol === 'http:') {
+        return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
+      }
+
       const redirectHostname = redirectParsed.hostname.toLowerCase();
-      if (redirectHostname === 'localhost' || redirectHostname === '0.0.0.0') {
+      if (isBlockedHostname(redirectHostname)) {
         return { success: false, error: 'BLOCKED_URL', message: 'This URL is not allowed' };
       }
 
@@ -243,4 +276,4 @@ async function scrapeUrl(url) {
   return { success: true, text };
 }
 
-module.exports = { scrapeUrl };
+module.exports = { scrapeUrl, isBlockedIP, isBlockedHostname };

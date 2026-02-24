@@ -3,7 +3,7 @@ const { success, error } = require('../../utils/responses');
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: config.env === 'production',
+  secure: true,
   sameSite: 'lax',
   maxAge: 7 * 24 * 60 * 60 * 1000,
   path: '/',
@@ -11,7 +11,7 @@ const COOKIE_OPTIONS = {
 
 const TRUSTED_DEVICE_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: config.env === 'production',
+  secure: true,
   sameSite: 'lax',
   maxAge: 30 * 24 * 60 * 60 * 1000,
   path: '/',
@@ -26,7 +26,7 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
       }
 
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
       if (!emailRegex.test(email.trim())) {
         return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }
@@ -41,6 +41,14 @@ function makeController(authService) {
 
       if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
         return error(res, 'VALIDATION_ERROR', 'Password must contain at least one special character', 400);
+      }
+
+      if (!/[a-z]/.test(password)) {
+        return error(res, 'VALIDATION_ERROR', 'Password must contain at least one lowercase letter', 400);
+      }
+
+      if (!/[A-Z]/.test(password)) {
+        return error(res, 'VALIDATION_ERROR', 'Password must contain at least one uppercase letter', 400);
       }
 
       const result = await authService.register(email, password);
@@ -62,7 +70,7 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
       }
 
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
       if (!emailRegex.test(email.trim())) {
         return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }
@@ -153,7 +161,7 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email is required', 400);
       }
 
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
       if (!emailRegex.test(email.trim())) {
         return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }
@@ -189,6 +197,14 @@ function makeController(authService) {
 
       if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
         return error(res, 'VALIDATION_ERROR', 'Password must contain at least one special character', 400);
+      }
+
+      if (!/[a-z]/.test(password)) {
+        return error(res, 'VALIDATION_ERROR', 'Password must contain at least one lowercase letter', 400);
+      }
+
+      if (!/[A-Z]/.test(password)) {
+        return error(res, 'VALIDATION_ERROR', 'Password must contain at least one uppercase letter', 400);
       }
 
       await authService.resetPassword(token, password);

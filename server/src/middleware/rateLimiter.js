@@ -47,19 +47,23 @@ function scanRateLimiter() {
       const prisma = req.app.get('prisma');
       const user = await prisma.user.findUnique({
         where: { id: req.user.userId },
-        select: { proExpiresAt: true },
+        select: { proExpiresAt: true, tier: true },
       });
-      // null proExpiresAt = Stripe subscriber or permanent, skip check
-      if (!user?.proExpiresAt || user.proExpiresAt > new Date()) {
-        return next();
+      // If DB says they're not PRO anymore (e.g. Stripe cancellation), override the JWT claim
+      if (!user || user.tier !== 'PRO') {
+        req.user.tier = 'FREE';
+        // Fall through to free-tier limit check
+      } else if (!user.proExpiresAt || user.proExpiresAt > new Date()) {
+        return next(); // Legitimately PRO
+      } else {
+        // Expired admin grant — revert to FREE
+        await prisma.user.update({
+          where: { id: req.user.userId },
+          data: { tier: 'FREE', proExpiresAt: null },
+        });
+        req.user.tier = 'FREE';
+        // Fall through to free-tier limit check
       }
-      // Expired admin grant — revert to FREE
-      await prisma.user.update({
-        where: { id: req.user.userId },
-        data: { tier: 'FREE', proExpiresAt: null },
-      });
-      req.user.tier = 'FREE';
-      // Fall through to free-tier limit check
     }
     return freeLimit(req, res, next);
   };

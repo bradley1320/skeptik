@@ -12,6 +12,11 @@ function getService(prisma) {
 
 async function grantPro(req, res, next) {
   try {
+    // Defense-in-depth: verify admin key is present even though adminAuth middleware checks it
+    if (!req.headers['x-admin-key']) {
+      return error(res, 'FORBIDDEN', 'Admin privileges required', 403);
+    }
+
     const { email, days } = req.body;
 
     if (!email || typeof email !== 'string') {
@@ -41,6 +46,11 @@ async function grantPro(req, res, next) {
 
 async function revokePro(req, res, next) {
   try {
+    // Defense-in-depth: verify admin key is present even though adminAuth middleware checks it
+    if (!req.headers['x-admin-key']) {
+      return error(res, 'FORBIDDEN', 'Admin privileges required', 403);
+    }
+
     const { email } = req.body;
 
     if (!email || typeof email !== 'string') {

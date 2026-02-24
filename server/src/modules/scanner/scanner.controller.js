@@ -1,7 +1,9 @@
 const crypto = require('crypto');
+const dns = require('dns');
 const { success, error } = require('../../utils/responses');
 const { sanitizeText } = require('../../utils/sanitize');
 const { ScannerService } = require('./scanner.service');
+const { isBlockedIP, isBlockedHostname } = require('./scanner.scraper');
 
 const scanner = new ScannerService();
 const MAX_TEXT_LENGTH = 50000;
@@ -86,13 +88,28 @@ async function scanPro(req, res, next) {
         return error(res, 'VALIDATION_ERROR', 'URL must be a string');
       }
 
+      let parsed;
       try {
-        const parsed = new URL(url);
+        parsed = new URL(url);
         if (!['http:', 'https:'].includes(parsed.protocol)) {
           return error(res, 'VALIDATION_ERROR', 'URL must use http or https protocol');
         }
       } catch {
         return error(res, 'VALIDATION_ERROR', 'Invalid URL format');
+      }
+
+      // SSRF protection: block private/internal hostnames and IPs
+      if (isBlockedHostname(parsed.hostname)) {
+        return error(res, 'VALIDATION_ERROR', 'URL must not point to private or internal resources');
+      }
+
+      try {
+        const { address } = await dns.promises.lookup(parsed.hostname);
+        if (isBlockedIP(address)) {
+          return error(res, 'VALIDATION_ERROR', 'URL must not point to private or internal resources');
+        }
+      } catch {
+        return error(res, 'VALIDATION_ERROR', 'Could not resolve hostname');
       }
 
       result = await scanner.analyzeUrl(url);
@@ -241,7 +258,7 @@ async function getAnalytics(req, res, next) {
     ]);
 
     // Build scans per day
-    const scansPerDay = {};
+    const scansPerDay = Object.create(null);
     for (let d = new Date(thirtyDaysAgo); d <= new Date(); d.setDate(d.getDate() + 1)) {
       scansPerDay[d.toISOString().split('T')[0]] = 0;
     }
@@ -268,7 +285,7 @@ async function getAnalytics(req, res, next) {
 
 function csvSanitize(value) {
   if (typeof value !== 'string') return value;
-  // Prevent CSV injection: prefix formula-triggering characters with a single quote
+  value = value.replace(/[\t\r\n]/g, ' ');
   if (/^[=+@\-]/.test(value)) {
     return "'" + value;
   }
@@ -301,7 +318,7 @@ async function exportScans(req, res, next) {
       const verdict = csvSanitize(scan.verdict);
       const score = scan.trustScore;
       const flagsSummary = Array.isArray(scan.flags)
-        ? `"${csvSanitize(scan.flags.map((f) => f.description || f.rule || '').join('; ')).replace(/"/g, '""')}"`
+        ? `"${scan.flags.map((f) => csvSanitize(f.description || f.rule || '')).join('; ').replace(/"/g, '""')}"`
         : '';
       return `${date},${inputType},${url},${verdict},${score},${flagsSummary}`;
     }).join('\n');

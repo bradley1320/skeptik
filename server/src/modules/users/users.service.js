@@ -20,9 +20,22 @@ function createTOTP(secret, email) {
 function timingSafeVerifyTOTP(code, secret) {
   const totp = createTOTP(secret);
   const expected = totp.generate();
-  const codeBuffer = Buffer.from(code.padEnd(expected.length));
+
+  // Validate input format before comparison
+  if (typeof code !== 'string' || !/^\d+$/.test(code)) {
+    return false;
+  }
+
+  // Pad with zeros (not spaces) to expected length to avoid leaking length info
+  const normalizedCode = code.padStart(expected.length, '0');
+  const codeBuffer = Buffer.from(normalizedCode);
   const expectedBuffer = Buffer.from(expected);
-  return codeBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(codeBuffer, expectedBuffer);
+
+  if (codeBuffer.length !== expectedBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(codeBuffer, expectedBuffer);
 }
 const PROFILE_SELECT = {
   id: true,

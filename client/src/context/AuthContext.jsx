@@ -1,6 +1,10 @@
-import { createContext, useState, useEffect } from 'react'
+import { createContext, useState, useEffect, useCallback } from 'react'
 import * as authService from '../services/auth'
-import api from '../services/api'
+import api, {
+  setAccessToken as setApiToken,
+  onTokenRefreshed,
+  onAuthFailure,
+} from '../services/api'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext(null)
@@ -11,36 +15,42 @@ export function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // Set up axios interceptor to add Authorization header
+  // Helper: update token in both React state and api module
+  const updateToken = useCallback((token) => {
+    setAccessToken(token)
+    setApiToken(token)
+  }, [])
+
+  // Register callbacks so api.js can notify us of token refresh / auth failure
   useEffect(() => {
-    const interceptor = api.interceptors.request.use((config) => {
-      if (accessToken) {
-        config.headers.Authorization = `Bearer ${accessToken}`
-      }
-      return config
+    onTokenRefreshed((newToken) => {
+      setAccessToken(newToken)
+      // Module-level _accessToken is already set by the interceptor
     })
-    return () => api.interceptors.request.eject(interceptor)
-  }, [accessToken])
+    onAuthFailure(() => {
+      setUser(null)
+      setAccessToken(null)
+      // _accessToken is already cleared by the interceptor
+    })
+  }, [])
 
   // Silent refresh on app load (rehydration)
   useEffect(() => {
     async function rehydrate() {
       try {
         const data = await authService.refreshToken()
-        setAccessToken(data.accessToken)
-        const profileRes = await api.get('/users/me', {
-          headers: { Authorization: `Bearer ${data.accessToken}` },
-        })
+        updateToken(data.accessToken)
+        const profileRes = await api.get('/users/me')
         setUser(profileRes.data)
       } catch {
         setUser(null)
-        setAccessToken(null)
+        updateToken(null)
       } finally {
         setIsLoading(false)
       }
     }
     rehydrate()
-  }, [])
+  }, [updateToken])
 
   const handleLogin = async (email, password) => {
     const data = await authService.login(email, password)
@@ -48,7 +58,7 @@ export function AuthProvider({ children }) {
       return data // Don't set user/token yet — needs 2FA verification
     }
     setUser(data.user)
-    setAccessToken(data.accessToken)
+    updateToken(data.accessToken)
     setError(null)
     return data
   }
@@ -63,7 +73,7 @@ export function AuthProvider({ children }) {
   const handleGoogleLogin = async (credential) => {
     const data = await authService.googleLogin(credential)
     setUser(data.user)
-    setAccessToken(data.accessToken)
+    updateToken(data.accessToken)
     setError(null)
     return data
   }
@@ -75,12 +85,12 @@ export function AuthProvider({ children }) {
       // Ignore logout errors
     }
     setUser(null)
-    setAccessToken(null)
+    updateToken(null)
   }
 
   const completeLogin = (userData, token) => {
     setUser(userData)
-    setAccessToken(token)
+    updateToken(token)
     setError(null)
   }
 

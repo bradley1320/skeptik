@@ -1,6 +1,27 @@
 const { success, error } = require('../../utils/responses');
 const { UsersService } = require('./users.service');
 
+// --- 2FA brute-force rate limiter (in-memory) ---
+const twoFAAttempts = new Map();
+
+function check2FARate(userId, maxAttempts = 5, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  const record = twoFAAttempts.get(userId);
+
+  if (!record || now > record.resetAt) {
+    twoFAAttempts.set(userId, { count: 1, resetAt: now + windowMs });
+    return { allowed: true };
+  }
+
+  if (record.count >= maxAttempts) {
+    const minutesLeft = Math.ceil((record.resetAt - now) / 60000);
+    return { allowed: false, minutesLeft };
+  }
+
+  record.count++;
+  return { allowed: true };
+}
+
 let usersService;
 
 function getService(prisma) {
@@ -39,7 +60,7 @@ async function updateProfile(req, res, next) {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
     if (!emailRegex.test(normalizedEmail)) {
       return error(res, 'VALIDATION_ERROR', 'Invalid email format');
     }
@@ -94,6 +115,14 @@ async function changePassword(req, res, next) {
       return error(res, 'VALIDATION_ERROR', 'Password must contain at least one special character');
     }
 
+    if (!/[a-z]/.test(newPassword)) {
+      return error(res, 'VALIDATION_ERROR', 'Password must contain at least one lowercase letter');
+    }
+
+    if (!/[A-Z]/.test(newPassword)) {
+      return error(res, 'VALIDATION_ERROR', 'Password must contain at least one uppercase letter');
+    }
+
     const service = getService(req.app.get('prisma'));
     await service.changePassword(req.user.userId, currentPassword, newPassword);
 
@@ -146,8 +175,15 @@ async function verify2FASetup(req, res, next) {
     if (!code) {
       return error(res, 'VALIDATION_ERROR', 'TOTP code is required');
     }
+
+    const rateCheck = check2FARate(req.user.userId);
+    if (!rateCheck.allowed) {
+      return error(res, 'RATE_LIMITED', `Too many attempts. Try again in ${rateCheck.minutesLeft} minute(s)`, 429);
+    }
+
     const service = getService(req.app.get('prisma'));
     const result = await service.verify2FASetup(req.user.userId, code);
+    twoFAAttempts.delete(req.user.userId);
     return success(res, result);
   } catch (err) {
     if (err.code === 'INVALID_CODE' || err.code === 'NOT_SETUP') {
@@ -163,8 +199,15 @@ async function disable2FA(req, res, next) {
     if (!code) {
       return error(res, 'VALIDATION_ERROR', 'TOTP code is required');
     }
+
+    const rateCheck = check2FARate(req.user.userId);
+    if (!rateCheck.allowed) {
+      return error(res, 'RATE_LIMITED', `Too many attempts. Try again in ${rateCheck.minutesLeft} minute(s)`, 429);
+    }
+
     const service = getService(req.app.get('prisma'));
     await service.disable2FA(req.user.userId, code);
+    twoFAAttempts.delete(req.user.userId);
     return success(res, { message: '2FA disabled successfully' });
   } catch (err) {
     if (err.code === 'INVALID_CODE' || err.code === 'NOT_ENABLED') {
