@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import {
@@ -30,6 +30,7 @@ function MessageBanner({ message }) {
 }
 
 export default function Settings() {
+  useEffect(() => { document.title = 'Settings — Skeptik' }, [])
   const { user, logout, setUser } = useAuth()
   const navigate = useNavigate()
 

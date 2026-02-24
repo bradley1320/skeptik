@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
 export default function Privacy() {
+  useEffect(() => { document.title = 'Privacy policy — Skeptik' }, [])
   return (
     <div className="py-16">
       <div className="max-w-[620px] mx-auto px-6">

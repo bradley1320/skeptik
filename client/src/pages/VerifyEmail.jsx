@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 const btnPrimary = 'inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-6 py-2.5 transition-colors cursor-pointer'
 
 export default function VerifyEmail() {
+  useEffect(() => { document.title = 'Verify email — Skeptik' }, [])
   const [searchParams] = useSearchParams()
   const { setUser, user } = useAuth()
   const token = searchParams.get('token')

@@ -6,6 +6,7 @@ import ScanResult from '../components/ScanResult'
 const btnPrimary = 'inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover rounded-[6px] px-6 py-2.5 transition-colors'
 
 export default function SharedScan() {
+  useEffect(() => { document.title = 'Scan result — Skeptik' }, [])
   const { token } = useParams()
   const [scan, setScan] = useState(null)
   const [isLoading, setIsLoading] = useState(true)

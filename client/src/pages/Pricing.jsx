@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { createCheckoutSession, createPortalSession } from '../services/payments'
@@ -21,6 +21,7 @@ const btnPrimary = 'w-full font-display font-semibold text-[13px] tracking-[1px]
 const btnSecondary = 'w-full font-display font-semibold text-[13px] tracking-[1px] uppercase text-ink-2 bg-raised hover:bg-surface rounded-[6px] py-2.5 transition-colors cursor-pointer'
 
 export default function Pricing() {
+  useEffect(() => { document.title = 'Pricing — Skeptik' }, [])
   const { user } = useAuth()
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [portalLoading, setPortalLoading] = useState(false)

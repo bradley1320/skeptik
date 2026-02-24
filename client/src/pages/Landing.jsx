@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import { getUsage } from '../services/users'
 
 function Landing() {
+  useEffect(() => { document.title = 'Skeptik — Job Scam Scanner' }, [])
   const { result: scanResult, isLoading, error, submitScan, resetScan } = useScan()
   const { user } = useAuth()
   const [usage, setUsage] = useState(null)

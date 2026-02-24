@@ -14,6 +14,7 @@ const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px
 const btnPrimary = 'w-full font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] py-2.5 transition-colors cursor-pointer'
 
 export default function Signup() {
+  useEffect(() => { document.title = 'Sign up — Skeptik' }, [])
   const { register, googleLogin, user, isLoading: authLoading } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')

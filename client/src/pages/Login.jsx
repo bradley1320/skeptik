@@ -19,6 +19,7 @@ const btnPrimary = 'w-full font-display font-semibold text-[13px] tracking-[1px]
 const btnSecondary = 'w-full text-[13px] text-ink-3 hover:text-ink transition-colors cursor-pointer'
 
 export default function Login() {
+  useEffect(() => { document.title = 'Log in — Skeptik' }, [])
   const { login, googleLogin, user, isLoading: authLoading, completeLogin } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')

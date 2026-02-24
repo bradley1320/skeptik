@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
 function NotFound() {
+  useEffect(() => { document.title = 'Not found — Skeptik' }, [])
   return (
     <div className="min-h-[60vh] flex items-center justify-center">
       <div className="text-center px-6">

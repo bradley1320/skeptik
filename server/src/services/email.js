@@ -14,13 +14,12 @@ async function sendVerificationEmail(email, token) {
   await resend.emails.send({
     from: 'Skeptik <noreply@skeptik.app>',
     to: email,
-    subject: 'Verify your Skeptik email',
+    subject: 'Skeptik — Verify your email',
     html: `
-      <h2>Welcome to Skeptik!</h2>
-      <p>Click the link below to verify your email address:</p>
+      <p>Verify your email to start scanning.</p>
       <p><a href="${verifyUrl}">Verify Email</a></p>
-      <p>This link expires in 24 hours.</p>
-      <p>If you didn't create an account, you can safely ignore this email.</p>
+      <p>Link expires in 24 hours.</p>
+      <p>If you didn't create this account, ignore this email.</p>
     `,
   });
 }
@@ -36,13 +35,12 @@ async function sendPasswordResetEmail(email, token) {
   await resend.emails.send({
     from: 'Skeptik <noreply@skeptik.app>',
     to: email,
-    subject: 'Reset your Skeptik password',
+    subject: 'Skeptik — Password reset',
     html: `
-      <h2>Password Reset</h2>
-      <p>Click the link below to reset your password:</p>
+      <p>A password reset was requested for this account.</p>
       <p><a href="${resetUrl}">Reset Password</a></p>
-      <p>This link expires in 1 hour.</p>
-      <p>If you didn't request a password reset, you can safely ignore this email.</p>
+      <p>Link expires in 1 hour.</p>
+      <p>If you didn't request this, ignore this email. Your password has not been changed.</p>
     `,
   });
 }
@@ -51,33 +49,26 @@ async function sendSubscriptionChangeEmail(email, action) {
   if (!resend) return;
 
   const subjects = {
-    activated: 'Welcome to Skeptik Pro!',
-    canceled: 'Your Skeptik Pro subscription has been canceled',
-    past_due: 'Action required: Payment failed for Skeptik Pro',
+    activated: 'Skeptik — Pro activated',
+    canceled: 'Skeptik — Pro canceled',
+    past_due: 'Skeptik — Payment failed',
   };
 
   const bodies = {
     activated: `
-      <h2>Welcome to Pro!</h2>
-      <p>Your Skeptik Pro subscription is now active. You now have access to:</p>
-      <ul>
-        <li>Unlimited scans</li>
-        <li>URL scanning</li>
-        <li>Full scan history &amp; analytics</li>
-        <li>Result sharing &amp; CSV export</li>
-      </ul>
-      <p><a href="${config.clientUrl}/dashboard">Start scanning</a></p>
+      <p>Pro is active on your account.</p>
+      <p>Unlimited scans, URL scanning, full history, analytics, result sharing, and CSV export are now available.</p>
+      <p><a href="${config.clientUrl}/dashboard">Open Dashboard</a></p>
     `,
     canceled: `
-      <h2>Subscription Canceled</h2>
-      <p>Your Skeptik Pro subscription has been canceled. You'll continue to have Pro access until the end of your current billing period.</p>
-      <p>After that, your account will revert to the Free plan (5 scans/month).</p>
-      <p><a href="${config.clientUrl}/pricing">Resubscribe anytime</a></p>
+      <p>Your Pro subscription has been canceled.</p>
+      <p>Pro access continues until the end of your current billing period. After that, your account reverts to the Free plan.</p>
+      <p><a href="${config.clientUrl}/pricing">Resubscribe</a></p>
     `,
     past_due: `
-      <h2>Payment Failed</h2>
-      <p>We were unable to process your payment for Skeptik Pro. Please update your payment method to continue your Pro subscription.</p>
-      <p><a href="${config.clientUrl}/settings">Update payment method</a></p>
+      <p>Your latest payment for Skeptik Pro could not be processed.</p>
+      <p>Update your payment method to maintain Pro access.</p>
+      <p><a href="${config.clientUrl}/settings">Update Payment Method</a></p>
     `,
   };
 

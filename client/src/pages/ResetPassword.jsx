@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { resetPassword } from '../services/auth'
 
@@ -6,6 +6,7 @@ const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px
 const btnPrimary = 'w-full font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] py-2.5 transition-colors cursor-pointer'
 
 export default function ResetPassword() {
+  useEffect(() => { document.title = 'Reset password — Skeptik' }, [])
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
 
