@@ -7,7 +7,6 @@ import {
   getSessions, revokeSession, revokeAllSessions,
   updateNotificationPreferences,
 } from '../services/users'
-import { createPortalSession } from '../services/payments'
 
 const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2.5 text-ink placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
 const btnPrimary = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
@@ -39,8 +38,6 @@ export default function Settings() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [message, setMessage] = useState(null)
-  const [billingLoading, setBillingLoading] = useState(false)
-
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -127,25 +124,6 @@ export default function Settings() {
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Failed to delete account.' })
       setIsDeleting(false)
-    }
-  }
-
-  const handleManageBilling = async () => {
-    setBillingLoading(true)
-    try {
-      const { url } = await createPortalSession()
-      try {
-        const parsed = new URL(url)
-        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-          window.location.href = url
-          return
-        }
-      } catch { /* invalid URL */ }
-      setMessage({ type: 'error', text: 'Invalid redirect URL received.' })
-      setBillingLoading(false)
-    } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to open billing portal.' })
-      setBillingLoading(false)
     }
   }
 
@@ -516,7 +494,7 @@ export default function Settings() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[12px] text-ink-2">Email notifications</p>
-                <p className="text-[11px] text-ink-3 mt-0.5">Receive alerts for scam verdicts and subscription changes</p>
+                <p className="text-[11px] text-ink-3 mt-0.5">Receive alerts for scam verdicts</p>
               </div>
               <button
                 onClick={handleToggleNotifications}
@@ -540,38 +518,10 @@ export default function Settings() {
           <div className="relative z-10">
             <h2 className="font-display text-sm font-semibold text-ink mb-3">Account</h2>
             <div className="space-y-2">
-              <div className="flex items-center gap-3">
-                <span className="text-[12px] text-ink-3">Tier:</span>
-                {user?.tier?.toUpperCase() === 'PRO' ? (
-                  <span className="text-[10px] font-semibold bg-signal/15 text-signal px-2.5 py-0.5 rounded-[3px]">
-                    Pro
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-semibold bg-raised text-ink-2 border border-edge-light px-2.5 py-0.5 rounded-[3px]">
-                    Free
-                  </span>
-                )}
-              </div>
               {memberSince && (
                 <p className="text-[12px] text-ink-3">
                   Member since: <span className="text-ink-2">{memberSince}</span>
                 </p>
-              )}
-              {user?.tier?.toUpperCase() === 'PRO' ? (
-                <button
-                  onClick={handleManageBilling}
-                  disabled={billingLoading}
-                  className={btnSecondary + ' mt-2'}
-                >
-                  {billingLoading ? 'Loading...' : 'Manage Subscription'}
-                </button>
-              ) : (
-                <Link
-                  to="/pricing"
-                  className="inline-block mt-2 text-[12px] text-signal hover:text-signal-hover transition-colors"
-                >
-                  Upgrade to Pro for unlimited scans &rarr;
-                </Link>
               )}
             </div>
           </div>
@@ -595,8 +545,7 @@ export default function Settings() {
             ) : (
               <div className="bg-scam/5 border border-scam/15 rounded-[6px] p-4 space-y-3">
                 <p className="text-[12px] text-scam/80">
-                  Are you sure? This will permanently delete your account, all scan history, and
-                  cancel any active subscriptions. This cannot be undone.
+                  Are you sure? This will permanently delete your account and all scan history. This cannot be undone.
                 </p>
                 <div className="flex gap-2">
                   <button

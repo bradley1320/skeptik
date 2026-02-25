@@ -57,17 +57,10 @@ function Landing() {
         ) : null}
 
         {/* Error states */}
-        {error === 'MONTHLY_LIMIT_REACHED' ? (
+        {error === 'DAILY_LIMIT_REACHED' ? (
           <div className="glass w-full p-5 mt-5 text-center">
             <div className="relative z-10">
-              <p className="text-warn font-medium text-sm mb-1">Monthly scan limit reached — resets monthly</p>
-              <p className="text-ink-3 text-xs mb-3">Remove scan limits with Pro.</p>
-              <Link
-                to="/pricing"
-                className="inline-block font-display font-semibold text-[12px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover rounded-[6px] px-5 py-2 transition-colors"
-              >
-                Upgrade
-              </Link>
+              <p className="text-warn font-medium text-sm">You've used your 25 scans for today. Limits reset at midnight UTC.</p>
             </div>
           </div>
         ) : error ? (
@@ -94,10 +87,7 @@ function Landing() {
         {/* Subtext */}
         {!scanResult && (
           <p className="text-center mt-5 text-[12px] text-ink-3 tracking-[0.2px]">
-            Free tier: 10 scans/month · No data stored ·{' '}
-            <Link to="/pricing" className="text-ink-2 border-b border-edge hover:text-ink hover:border-ink-3 transition-colors">
-              Pricing
-            </Link>
+            Free · 25 scans/day · No data sold
           </p>
         )}
       </div>

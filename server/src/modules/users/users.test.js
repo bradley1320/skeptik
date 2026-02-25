@@ -19,7 +19,6 @@ jest.mock('bcrypt', () => ({
 jest.mock('../../services/email', () => ({
   sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
   sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
-  sendSubscriptionChangeEmail: jest.fn().mockResolvedValue(undefined),
 }));
 
 const bcrypt = require('bcrypt');
@@ -33,7 +32,7 @@ config.jwt.refreshSecret = 'test-refresh-secret';
 
 const { app } = require('../../app');
 
-function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com', tier: 'FREE' }) {
+function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com' }) {
   return jwt.sign(payload, config.jwt.accessSecret, { expiresIn: '15m' });
 }
 
@@ -47,8 +46,6 @@ describe('GET /api/users/me', () => {
     const user = {
       id: 'test-user-id',
       email: 'test@test.com',
-      tier: 'FREE',
-      stripeCustomerId: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -62,7 +59,6 @@ describe('GET /api/users/me', () => {
     expect(res.status).toBe(200);
     expect(res.body.id).toBe('test-user-id');
     expect(res.body.email).toBe('test@test.com');
-    expect(res.body.tier).toBe('FREE');
   });
 
   test('returns 401 without auth', async () => {
@@ -79,10 +75,8 @@ describe('PATCH /api/users/me', () => {
     const currentUser = {
       id: 'test-user-id',
       email: 'test@test.com',
-      tier: 'FREE',
       authProvider: 'LOCAL',
       passwordHash: '$2b$12$hashedpassword',
-      stripeCustomerId: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

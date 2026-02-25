@@ -52,9 +52,8 @@ export default function Terms() {
           <section>
             <h2 className="text-lg font-semibold text-ink mb-3">4. User Accounts</h2>
             <p className="mb-3">
-              You may use Skeptik without an account (subject to free tier limits). To access additional features,
-              you must create an account with a valid email address. You are responsible for maintaining the
-              security of your account credentials.
+              To use Skeptik, you must create an account with a valid email address. You are responsible
+              for maintaining the security of your account credentials.
             </p>
             <p>
               You may delete your account at any time from the Settings page. Account deletion is permanent
@@ -63,26 +62,7 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">5. Subscriptions and Payments</h2>
-            <p className="mb-3">
-              Skeptik offers a free tier and a paid Pro subscription. Pro subscriptions are billed monthly
-              through Stripe. By subscribing, you authorize recurring monthly charges until you cancel.
-            </p>
-            <p className="mb-3">
-              You may cancel your subscription at any time. Cancellation takes effect at the end of your
-              current billing period — you will retain Pro access until then.
-            </p>
-            <p>
-              Refunds are handled on a case-by-case basis. Contact us at{' '}
-              <a href="mailto:support@skeptik.app" className="text-signal hover:text-signal-hover">
-                support@skeptik.app
-              </a>{' '}
-              for refund requests.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">6. Acceptable Use</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">5. Acceptable Use</h2>
             <p>You agree not to:</p>
             <ul className="list-disc list-inside space-y-2 mt-3">
               <li>Use the Service for any illegal purpose</li>
@@ -94,16 +74,16 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">7. Shared Scan Results</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">6. Shared Scan Results</h2>
             <p>
-              Pro users may generate shareable links for scan results. Shared links are publicly accessible
+              You may generate shareable links for scan results. Shared links are publicly accessible
               to anyone with the link. You are responsible for the content you share. You may revoke a
               shared link at any time.
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">8. Limitation of Liability</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">7. Limitation of Liability</h2>
             <p>
               To the maximum extent permitted by law, Skeptik and its operators shall not be liable for any
               indirect, incidental, special, consequential, or punitive damages, or any loss of profits or
@@ -119,7 +99,7 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">9. Intellectual Property</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">8. Intellectual Property</h2>
             <p>
               The Service, its original content, features, and functionality are owned by Skeptik. You retain
               ownership of any content you submit for analysis. By submitting content, you grant us a limited
@@ -128,7 +108,7 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">10. Termination</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">9. Termination</h2>
             <p>
               We reserve the right to suspend or terminate your access to the Service at any time, with or
               without cause, with or without notice. Upon termination, your right to use the Service ceases
@@ -137,7 +117,7 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">11. Changes to Terms</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">10. Changes to Terms</h2>
             <p>
               We may modify these Terms at any time. We will notify registered users of material changes
               via email. Your continued use of the Service after changes take effect constitutes acceptance
@@ -146,7 +126,7 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">12. Contact</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">11. Contact</h2>
             <p>
               If you have questions about these Terms, contact us at{' '}
               <a href="mailto:support@skeptik.app" className="text-signal hover:text-signal-hover">

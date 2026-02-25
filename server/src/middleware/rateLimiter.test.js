@@ -22,12 +22,11 @@ const config = require('../config');
 config.jwt.accessSecret = 'test-access-secret';
 config.jwt.refreshSecret = 'test-refresh-secret';
 
-const { freeTierLimiter, scanRateLimiter } = require('./rateLimiter');
+const { scanRateLimiter } = require('./rateLimiter');
 
-// Build a minimal Express app to test rate limiting in isolation
 const express = require('express');
 
-function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com', tier: 'FREE' }) {
+function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com' }) {
   return jwt.sign(payload, config.jwt.accessSecret, { expiresIn: '15m' });
 }
 
@@ -35,7 +34,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('freeTierLimiter', () => {
+describe('scanRateLimiter', () => {
   let testApp;
 
   beforeEach(() => {
@@ -43,18 +42,17 @@ describe('freeTierLimiter', () => {
     testApp.use(express.json());
     testApp.set('prisma', mockPrisma);
 
-    const middleware = freeTierLimiter();
+    const middleware = scanRateLimiter();
 
     testApp.post('/test', (req, res, next) => {
-      // Simulate an authenticated FREE user
-      req.user = { userId: 'free-user-id', email: 'free@test.com', tier: 'FREE' };
+      req.user = { userId: 'test-user-id', email: 'test@test.com' };
       next();
     }, middleware, (req, res) => {
       res.json({ ok: true });
     });
   });
 
-  test('allows requests when under limit', async () => {
+  test('allows requests when under daily limit', async () => {
     mockPrisma.scan.count.mockResolvedValue(3);
 
     const res = await request(testApp).post('/test').send({});
@@ -62,91 +60,21 @@ describe('freeTierLimiter', () => {
     expect(res.body.ok).toBe(true);
   });
 
-  test('returns 429 MONTHLY_LIMIT_REACHED when free user hits 10 text scans', async () => {
-    mockPrisma.scan.count.mockResolvedValue(10);
+  test('returns 429 DAILY_LIMIT_REACHED when user hits 25 scans', async () => {
+    mockPrisma.scan.count.mockResolvedValue(25);
 
     const res = await request(testApp).post('/test').send({});
     expect(res.status).toBe(429);
-    expect(res.body.error).toBe('MONTHLY_LIMIT_REACHED');
-    expect(res.body.upgradeUrl).toBe('/pricing');
+    expect(res.body.error).toBe('DAILY_LIMIT_REACHED');
+    expect(res.body.message).toMatch(/25 scans/);
+    expect(res.body.message).toMatch(/midnight UTC/);
   });
 
-  test('returns 429 MONTHLY_LIMIT_REACHED when free user hits 3 URL scans', async () => {
-    mockPrisma.scan.count.mockResolvedValue(3);
-
-    const res = await request(testApp).post('/test').send({ url: 'https://example.com/job' });
-    expect(res.status).toBe(429);
-    expect(res.body.error).toBe('MONTHLY_LIMIT_REACHED');
-    expect(res.body.upgradeUrl).toBe('/pricing');
-  });
-
-  test('skips limit for PRO users', async () => {
-    const proApp = express();
-    proApp.use(express.json());
-    proApp.set('prisma', mockPrisma);
-
-    const middleware = freeTierLimiter();
-
-    proApp.post('/test', (req, res, next) => {
-      req.user = { userId: 'pro-user-id', email: 'pro@test.com', tier: 'PRO' };
-      next();
-    }, middleware, (req, res) => {
-      res.json({ ok: true });
-    });
-
-    const res = await request(proApp).post('/test').send({});
-    expect(res.status).toBe(200);
-    expect(res.body.ok).toBe(true);
-    // scan.count should NOT have been called for PRO user
-    expect(mockPrisma.scan.count).not.toHaveBeenCalled();
-  });
-});
-
-describe('scanRateLimiter', () => {
-  test('PRO user is not rate limited', async () => {
-    const testApp = express();
-    testApp.use(express.json());
-
-    testApp.set('prisma', mockPrisma);
-
-    const middleware = scanRateLimiter();
-
-    testApp.post('/test', (req, res, next) => {
-      req.user = { userId: 'pro-user-id', email: 'pro@test.com', tier: 'PRO' };
-      next();
-    }, middleware, (req, res) => {
-      res.json({ ok: true });
-    });
+  test('allows request at 24 scans (under limit)', async () => {
+    mockPrisma.scan.count.mockResolvedValue(24);
 
     const res = await request(testApp).post('/test').send({});
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
-  });
-
-  test('FREE user gets routed to freeTierLimiter', async () => {
-    const testApp = express();
-    testApp.use(express.json());
-
-    testApp.set('prisma', mockPrisma);
-
-    const middleware = scanRateLimiter();
-
-    testApp.post('/test', (req, res, next) => {
-      req.user = { userId: 'free-user-id', email: 'free@test.com', tier: 'FREE' };
-      next();
-    }, middleware, (req, res) => {
-      res.json({ ok: true });
-    });
-
-    // Under limit
-    mockPrisma.scan.count.mockResolvedValue(2);
-    const res1 = await request(testApp).post('/test').send({});
-    expect(res1.status).toBe(200);
-
-    // At text limit (10)
-    mockPrisma.scan.count.mockResolvedValue(10);
-    const res2 = await request(testApp).post('/test').send({});
-    expect(res2.status).toBe(429);
-    expect(res2.body.error).toBe('MONTHLY_LIMIT_REACHED');
   });
 });

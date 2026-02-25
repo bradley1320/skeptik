@@ -1,25 +1,6 @@
-const dns = require('dns');
-
-// ── Mock axios ──────────────────────────────────────────────────────────────
-jest.mock('axios');
-const axios = require('axios');
-
-// ── Mock dns.promises.lookup ────────────────────────────────────────────────
-jest.mock('dns', () => {
-  const actual = jest.requireActual('dns');
-  return {
-    ...actual,
-    promises: {
-      ...actual.promises,
-      lookup: jest.fn(),
-    },
-  };
-});
-
 const { rules } = require('./scanner.rules');
 const { heuristics } = require('./scanner.heuristics');
 const { ScannerService } = require('./scanner.service');
-const { scrapeUrl } = require('./scanner.scraper');
 
 // ── Test Fixtures ───────────────────────────────────────────────────────────
 
@@ -668,81 +649,6 @@ describe('Scoring Algorithm', () => {
   });
 });
 
-describe('URL Scraper - SSRF Protection', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  test('blocks http://localhost', async () => {
-    const result = await scrapeUrl('http://localhost/admin');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('BLOCKED_URL');
-  });
-
-  test('blocks http://127.0.0.1', async () => {
-    dns.promises.lookup.mockResolvedValue({ address: '127.0.0.1', family: 4 });
-    const result = await scrapeUrl('http://127.0.0.1/admin');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('BLOCKED_URL');
-  });
-
-  test('blocks http://10.0.0.1 (private range)', async () => {
-    dns.promises.lookup.mockResolvedValue({ address: '10.0.0.1', family: 4 });
-    const result = await scrapeUrl('http://internal-server.example.com');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('BLOCKED_URL');
-  });
-
-  test('blocks http://192.168.1.1 (private range)', async () => {
-    dns.promises.lookup.mockResolvedValue({ address: '192.168.1.1', family: 4 });
-    const result = await scrapeUrl('http://router.local.example.com');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('BLOCKED_URL');
-  });
-
-  test('blocks http://172.16.0.1 (private range)', async () => {
-    dns.promises.lookup.mockResolvedValue({ address: '172.16.0.1', family: 4 });
-    const result = await scrapeUrl('http://private.example.com');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('BLOCKED_URL');
-  });
-
-  test('blocks ftp:// and file:// schemes', async () => {
-    const ftpResult = await scrapeUrl('ftp://example.com/file.txt');
-    expect(ftpResult.success).toBe(false);
-    expect(ftpResult.error).toBe('BLOCKED_URL');
-
-    const fileResult = await scrapeUrl('file:///etc/passwd');
-    expect(fileResult.success).toBe(false);
-    expect(fileResult.error).toBe('BLOCKED_URL');
-  });
-
-  test('blocks http://169.254.169.254 (cloud metadata)', async () => {
-    dns.promises.lookup.mockResolvedValue({ address: '169.254.169.254', family: 4 });
-    const result = await scrapeUrl('http://169.254.169.254/latest/meta-data');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('BLOCKED_URL');
-  });
-
-  test('allows valid public URLs and returns extracted text', async () => {
-    dns.promises.lookup.mockResolvedValue({ address: '93.184.216.34', family: 4 });
-    axios.get.mockResolvedValue({
-      data: '<html><body><article><p>Software Engineer position at Acme Corp. Requirements: 3 years experience.</p></article></body></html>',
-      headers: { 'content-type': 'text/html; charset=utf-8' },
-    });
-
-    const result = await scrapeUrl('https://example.com/job/12345');
-    expect(result.success).toBe(true);
-    expect(result.text).toContain('Software Engineer');
-  });
-
-  test('rejects invalid URLs', async () => {
-    const result = await scrapeUrl('not-a-url');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('INVALID_URL');
-  });
-});
-
 describe('Heuristics Engine', () => {
   test('short_posting fires on terse scam text', () => {
     const result = scanner.analyzeText(EVASIVE_SCAM_SALARY_TEXT);
@@ -822,59 +728,3 @@ describe('Heuristics Engine', () => {
   });
 });
 
-describe('URL Scraper - Failure Handling', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    dns.promises.lookup.mockResolvedValue({ address: '93.184.216.34', family: 4 });
-  });
-
-  test('timeout returns TIMEOUT error', async () => {
-    axios.get.mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 10000ms exceeded' });
-
-    const result = await scrapeUrl('https://slow-site.com/job');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('TIMEOUT');
-    expect(result.message).toBe('Could not reach this URL');
-  });
-
-  test('HTTP 404 returns BLOCKED error', async () => {
-    axios.get.mockRejectedValue({ response: { status: 404 } });
-
-    const result = await scrapeUrl('https://example.com/deleted-job');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('BLOCKED');
-    expect(result.message).toContain('Page not found');
-  });
-
-  test('empty content returns EMPTY error', async () => {
-    dns.promises.lookup.mockResolvedValue({ address: '93.184.216.34', family: 4 });
-    axios.get.mockResolvedValue({
-      data: '<html><body></body></html>',
-      headers: { 'content-type': 'text/html; charset=utf-8' },
-    });
-
-    const result = await scrapeUrl('https://example.com/empty-page');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('EMPTY');
-    expect(result.message).toBe('Could not extract job posting content');
-  });
-
-  test('non-HTML content type returns EMPTY error', async () => {
-    axios.get.mockResolvedValue({
-      data: '{"key": "value"}',
-      headers: { 'content-type': 'application/json' },
-    });
-
-    const result = await scrapeUrl('https://api.example.com/data');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('EMPTY');
-  });
-
-  test('DNS resolution failure returns TIMEOUT error', async () => {
-    dns.promises.lookup.mockRejectedValue(new Error('getaddrinfo ENOTFOUND'));
-
-    const result = await scrapeUrl('https://nonexistent-domain-12345.com/job');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('TIMEOUT');
-  });
-});

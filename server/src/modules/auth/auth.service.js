@@ -98,7 +98,7 @@ class AuthService {
         if (trusted) {
           const tokens = await this._generateTokens(user);
           return {
-            user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
+            user: { id: user.id, email: user.email, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
             accessToken: tokens.accessToken,
             refreshToken: tokens.refreshToken,
           };
@@ -116,7 +116,7 @@ class AuthService {
     const tokens = await this._generateTokens(user);
 
     return {
-      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
+      user: { id: user.id, email: user.email, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
@@ -171,7 +171,7 @@ class AuthService {
     const tokens = await this._generateTokens(user);
 
     const result = {
-      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
+      user: { id: user.id, email: user.email, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
@@ -238,7 +238,7 @@ class AuthService {
     const tokens = await this._generateTokens(user);
 
     return {
-      user: { id: user.id, email: user.email, tier: user.tier, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
+      user: { id: user.id, email: user.email, emailVerified: user.emailVerified, authProvider: user.authProvider, createdAt: user.createdAt },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
@@ -291,7 +291,7 @@ class AuthService {
     }
 
     const accessToken = jwt.sign(
-      { userId: user.id, email: user.email, tier: user.tier },
+      { userId: user.id, email: user.email },
       config.jwt.accessSecret,
       { expiresIn: config.jwt.accessExpiresIn }
     );
@@ -464,7 +464,7 @@ class AuthService {
 
   async _generateTokens(user) {
     const accessToken = jwt.sign(
-      { userId: user.id, email: user.email, tier: user.tier },
+      { userId: user.id, email: user.email },
       config.jwt.accessSecret,
       { expiresIn: config.jwt.accessExpiresIn }
     );

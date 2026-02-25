@@ -19,7 +19,7 @@ function authenticate(req, res, next) {
       return error(res, 'UNAUTHORIZED', 'Authentication required', 401);
     }
 
-    req.user = { userId: decoded.userId, email: decoded.email, tier: decoded.tier };
+    req.user = { userId: decoded.userId, email: decoded.email };
     next();
   } catch {
     return error(res, 'UNAUTHORIZED', 'Authentication required', 401);

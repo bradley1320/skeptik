@@ -41,9 +41,6 @@ export default function Navbar() {
               <Link to="/dashboard" className="text-[13px] text-ink-2 hover:text-ink transition-colors">
                 Dashboard
               </Link>
-              <Link to="/pricing" className="text-[13px] text-ink-2 hover:text-ink transition-colors">
-                Pricing
-              </Link>
               <Link to="/settings" className="text-[13px] text-ink-2 hover:text-ink transition-colors">
                 Settings
               </Link>
@@ -54,9 +51,6 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Link to="/pricing" className="text-[13px] text-ink-2 hover:text-ink transition-colors">
-                Pricing
-              </Link>
               <Link to="/login" className="text-[13px] text-ink-2 hover:text-ink transition-colors">
                 Log in
               </Link>
@@ -80,14 +74,12 @@ export default function Navbar() {
           {user ? (
             <>
               <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="block text-[13px] text-ink-2 hover:text-ink transition-colors">Dashboard</Link>
-              <Link to="/pricing" onClick={() => setMobileMenuOpen(false)} className="block text-[13px] text-ink-2 hover:text-ink transition-colors">Pricing</Link>
               <Link to="/settings" onClick={() => setMobileMenuOpen(false)} className="block text-[13px] text-ink-2 hover:text-ink transition-colors">Settings</Link>
               <span className="block text-[11px] text-ink-3 font-mono">{user.email}</span>
               <button onClick={handleLogout} className="block text-[13px] text-ink-3 hover:text-ink transition-colors cursor-pointer">Log out</button>
             </>
           ) : (
             <>
-              <Link to="/pricing" onClick={() => setMobileMenuOpen(false)} className="block text-[13px] text-ink-2 hover:text-ink transition-colors">Pricing</Link>
               <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block text-[13px] text-ink-2 hover:text-ink transition-colors">Log in</Link>
             </>
           )}

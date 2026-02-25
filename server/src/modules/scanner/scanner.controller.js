@@ -1,9 +1,7 @@
 const crypto = require('crypto');
-const dns = require('dns');
 const { success, error } = require('../../utils/responses');
 const { sanitizeText } = require('../../utils/sanitize');
 const { ScannerService } = require('./scanner.service');
-const { isBlockedIP, isBlockedHostname } = require('./scanner.scraper');
 
 const scanner = new ScannerService();
 const MAX_TEXT_LENGTH = 50000;
@@ -34,111 +32,12 @@ async function scanAnonymous(req, res, next) {
         userId: req.user.userId,
         inputType: 'TEXT',
         inputText: sanitizedText,
-        inputUrl: null,
         trustScore: result.trustScore,
         verdict: result.verdict.toUpperCase(),
         flags: result.flags,
         metadata: result.metadata,
       },
     });
-
-    return success(res, result);
-  } catch (err) {
-    next(err);
-  }
-}
-
-async function scanPro(req, res, next) {
-  try {
-    const { text, url } = req.body;
-
-    if (!text && !url) {
-      return error(res, 'VALIDATION_ERROR', 'Either text or url is required');
-    }
-
-    if (text && url) {
-      return error(res, 'VALIDATION_ERROR', 'Provide either text or url, not both');
-    }
-
-    let result;
-    let inputType;
-    let inputText = null;
-    let inputUrl = null;
-
-    if (text) {
-      if (typeof text !== 'string') {
-        return error(res, 'VALIDATION_ERROR', 'Text must be a string');
-      }
-
-      if (text.length > MAX_TEXT_LENGTH) {
-        return error(res, 'VALIDATION_ERROR', `Text exceeds maximum length of ${MAX_TEXT_LENGTH} characters`);
-      }
-
-      const sanitizedText = sanitizeText(text);
-
-      if (!sanitizedText.trim()) {
-        return error(res, 'VALIDATION_ERROR', 'Text must contain meaningful content after sanitization');
-      }
-
-      result = scanner.analyzeText(sanitizedText);
-      inputType = 'TEXT';
-      inputText = sanitizedText;
-    } else {
-      if (typeof url !== 'string') {
-        return error(res, 'VALIDATION_ERROR', 'URL must be a string');
-      }
-
-      let parsed;
-      try {
-        parsed = new URL(url);
-        if (!['http:', 'https:'].includes(parsed.protocol)) {
-          return error(res, 'VALIDATION_ERROR', 'URL must use http or https protocol');
-        }
-      } catch {
-        return error(res, 'VALIDATION_ERROR', 'Invalid URL format');
-      }
-
-      // SSRF protection: block private/internal hostnames and IPs
-      if (isBlockedHostname(parsed.hostname)) {
-        return error(res, 'VALIDATION_ERROR', 'URL must not point to private or internal resources');
-      }
-
-      try {
-        const { address } = await dns.promises.lookup(parsed.hostname);
-        if (isBlockedIP(address)) {
-          return error(res, 'VALIDATION_ERROR', 'URL must not point to private or internal resources');
-        }
-      } catch {
-        return error(res, 'VALIDATION_ERROR', 'Could not resolve hostname');
-      }
-
-      result = await scanner.analyzeUrl(url);
-      inputType = 'URL';
-      inputUrl = url;
-      // Store scraped text if available
-      if (result.metadata && result.metadata.inputType === 'url') {
-        inputText = result.metadata.scrapedText || null;
-      }
-    }
-
-    // Don't save inconclusive scans to DB
-    if (result.verdict !== 'inconclusive') {
-      const prisma = req.app.get('prisma');
-      await prisma.scan.create({
-        data: {
-          userId: req.user.userId,
-          inputType,
-          inputText,
-          inputUrl,
-          trustScore: result.trustScore,
-          verdict: result.verdict.toUpperCase(),
-          flags: result.flags,
-          metadata: result.metadata,
-        },
-      });
-
-
-    }
 
     return success(res, result);
   } catch (err) {
@@ -163,18 +62,10 @@ async function getScanHistory(req, res, next) {
       where.verdict = req.query.verdict.toUpperCase();
     }
 
-    // Input type filter (e.g. ?inputType=URL or ?inputType=TEXT)
-    if (req.query.inputType && ['TEXT', 'URL'].includes(req.query.inputType.toUpperCase())) {
-      where.inputType = req.query.inputType.toUpperCase();
-    }
-
-    // Text search (searches inputText and inputUrl) — limit length to prevent abuse
+    // Text search — limit length to prevent abuse
     if (req.query.search && typeof req.query.search === 'string' && req.query.search.trim()) {
       const term = req.query.search.trim().slice(0, 200);
-      where.OR = [
-        { inputText: { contains: term, mode: 'insensitive' } },
-        { inputUrl: { contains: term, mode: 'insensitive' } },
-      ];
+      where.inputText = { contains: term, mode: 'insensitive' };
     }
 
     const [scans, total] = await Promise.all([
@@ -302,25 +193,21 @@ async function exportScans(req, res, next) {
       orderBy: { createdAt: 'desc' },
       select: {
         createdAt: true,
-        inputType: true,
-        inputUrl: true,
         verdict: true,
         trustScore: true,
         flags: true,
       },
     });
 
-    const csvHeader = 'Date,Input Type,URL,Verdict,Trust Score,Flags\n';
+    const csvHeader = 'Date,Verdict,Trust Score,Flags\n';
     const csvRows = scans.map((scan) => {
       const date = csvSanitize(scan.createdAt.toISOString().split('T')[0]);
-      const inputType = csvSanitize(scan.inputType);
-      const url = scan.inputUrl ? `"${csvSanitize(scan.inputUrl).replace(/"/g, '""')}"` : '';
       const verdict = csvSanitize(scan.verdict);
       const score = scan.trustScore;
       const flagsSummary = Array.isArray(scan.flags)
         ? `"${scan.flags.map((f) => csvSanitize(f.description || f.rule || '')).join('; ').replace(/"/g, '""')}"`
         : '';
-      return `${date},${inputType},${url},${verdict},${score},${flagsSummary}`;
+      return `${date},${verdict},${score},${flagsSummary}`;
     }).join('\n');
 
     res.setHeader('Content-Type', 'text/csv');
@@ -390,8 +277,6 @@ async function getSharedScan(req, res, next) {
       where: { shareToken: token },
       select: {
         id: true,
-        inputType: true,
-        inputUrl: true,
         trustScore: true,
         verdict: true,
         flags: true,
@@ -410,4 +295,4 @@ async function getSharedScan(req, res, next) {
   }
 }
 
-module.exports = { scanAnonymous, scanPro, getScanHistory, getScanById, getAnalytics, exportScans, shareScan, unshareScan, getSharedScan };
+module.exports = { scanAnonymous, getScanHistory, getScanById, getAnalytics, exportScans, shareScan, unshareScan, getSharedScan };

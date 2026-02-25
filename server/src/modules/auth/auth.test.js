@@ -36,7 +36,7 @@ config.jwt.refreshSecret = 'test-refresh-secret';
 
 const { app } = require('../../app');
 
-function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com', tier: 'FREE' }) {
+function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com' }) {
   return jwt.sign(payload, config.jwt.accessSecret, { expiresIn: '15m' });
 }
 
@@ -53,7 +53,6 @@ describe('POST /api/auth/register', () => {
     const createdUser = {
       id: 'new-user-id',
       email: 'new@test.com',
-      tier: 'FREE',
       emailVerified: false,
       passwordHash: '$2b$12$hashedpassword',
       createdAt: new Date().toISOString(),
@@ -127,7 +126,6 @@ describe('POST /api/auth/login', () => {
     const user = {
       id: 'user-id-1',
       email: 'login@test.com',
-      tier: 'FREE',
       emailVerified: true,
       passwordHash: '$2b$12$hashedpassword',
       createdAt: new Date().toISOString(),
@@ -206,7 +204,6 @@ describe('POST /api/auth/refresh', () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'test-user-id',
       email: 'test@test.com',
-      tier: 'FREE',
     });
 
     const res = await request(app)

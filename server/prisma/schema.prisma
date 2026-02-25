@@ -20,14 +20,10 @@ model User {
   twoFactorSecret   String?
   twoFactorEnabled  Boolean        @default(false)
   emailNotifications Boolean       @default(true)
-  tier              Tier           @default(FREE)
-  proExpiresAt      DateTime?
-  stripeCustomerId  String?        @unique
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 
   scans          Scan[]
-  subscription   Subscription?
   refreshTokens  RefreshToken[]
   trustedDevices TrustedDevice[]
 }
@@ -78,31 +74,6 @@ model Scan {
   @@index([userId, createdAt])
 }
 
-model Subscription {
-  id                   String             @id @default(cuid())
-  userId               String             @unique
-  stripeSubscriptionId String             @unique
-  plan                 String             @default("pro")
-  status               SubscriptionStatus @default(ACTIVE)
-  currentPeriodStart   DateTime
-  currentPeriodEnd     DateTime
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model ProcessedEvent {
-  id          String   @id @default(cuid())
-  eventId     String   @unique
-  processedAt DateTime @default(now())
-}
-
-enum Tier {
-  FREE
-  PRO
-}
-
 enum AuthProvider {
   LOCAL
   GOOGLE
@@ -119,10 +90,4 @@ enum Verdict {
   LIKELY_SCAM
   SCAM
   INCONCLUSIVE
-}
-
-enum SubscriptionStatus {
-  ACTIVE
-  CANCELED
-  PAST_DUE
 }

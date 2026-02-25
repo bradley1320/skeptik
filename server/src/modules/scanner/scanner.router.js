@@ -7,6 +7,5 @@ const controller = require('./scanner.controller');
 const limiter = scanRateLimiter();
 
 router.post('/', authenticate, requireVerified, limiter, controller.scanAnonymous);
-router.post('/pro', authenticate, requireVerified, limiter, controller.scanPro);
 
 module.exports = router;

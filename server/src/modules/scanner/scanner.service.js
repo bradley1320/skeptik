@@ -58,63 +58,6 @@ class ScannerService {
   }
 
   /**
-   * Fetch job posting from URL, then analyze.
-   * @param {string} url - URL of job posting
-   * @returns {object} ScanResult
-   */
-  async analyzeUrl(url) {
-    if (typeof url !== 'string' || url.trim().length === 0) {
-      throw new Error('URL must be a non-empty string');
-    }
-
-    let scrapeResult;
-    try {
-      const { scrapeUrl } = require('./scanner.scraper');
-      scrapeResult = await scrapeUrl(url);
-    } catch (err) {
-      // If the scraper module doesn't exist yet or scraping fails,
-      // return an inconclusive result
-      return {
-        trustScore: 0,
-        verdict: 'inconclusive',
-        flags: [],
-        metadata: {
-          inputType: 'url',
-          analyzedAt: new Date().toISOString(),
-          rulesChecked: 0,
-          flagsFound: 0,
-          error: err.message || 'Could not reach this URL',
-        },
-      };
-    }
-
-    // If scrape returned no text, return inconclusive
-    if (!scrapeResult || !scrapeResult.text || scrapeResult.text.trim().length === 0) {
-      return {
-        trustScore: 0,
-        verdict: 'inconclusive',
-        flags: [],
-        metadata: {
-          inputType: 'url',
-          analyzedAt: new Date().toISOString(),
-          rulesChecked: 0,
-          flagsFound: 0,
-          error: 'Could not extract job posting content',
-        },
-      };
-    }
-
-    // Analyze the scraped text
-    const result = this.analyzeText(scrapeResult.text);
-
-    // Override metadata to reflect URL input
-    result.metadata.inputType = 'url';
-    result.metadata.scrapedText = scrapeResult.text;
-
-    return result;
-  }
-
-  /**
    * Compute trust score and verdict from flags.
    * @param {Array} flags - Array of flag objects
    * @returns {{ trustScore: number, verdict: string }}

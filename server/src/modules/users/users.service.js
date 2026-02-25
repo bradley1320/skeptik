@@ -44,8 +44,6 @@ const PROFILE_SELECT = {
   authProvider: true,
   twoFactorEnabled: true,
   emailNotifications: true,
-  tier: true,
-  stripeCustomerId: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -112,14 +110,6 @@ class UsersService {
   }
 
   async deleteAccount(userId) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (user?.stripeCustomerId) {
-      const { stripe } = require('../payments/payments.service');
-      const subs = await stripe.subscriptions.list({ customer: user.stripeCustomerId });
-      for (const sub of subs.data) {
-        await stripe.subscriptions.cancel(sub.id);
-      }
-    }
     await this.prisma.user.delete({ where: { id: userId } });
   }
 
@@ -164,23 +154,19 @@ class UsersService {
     });
   }
 
-  async getMonthlyUsage(userId) {
-    const startOfMonth = new Date();
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
+  async getDailyUsage(userId) {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
 
-    const baseWhere = {
-      userId,
-      createdAt: { gte: startOfMonth },
-      verdict: { not: 'INCONCLUSIVE' },
-    };
+    const used = await this.prisma.scan.count({
+      where: {
+        userId,
+        createdAt: { gte: startOfDay },
+        verdict: { not: 'INCONCLUSIVE' },
+      },
+    });
 
-    const [textUsed, urlUsed] = await Promise.all([
-      this.prisma.scan.count({ where: { ...baseWhere, inputType: 'TEXT' } }),
-      this.prisma.scan.count({ where: { ...baseWhere, inputType: 'URL' } }),
-    ]);
-
-    return { textUsed, urlUsed };
+    return { used };
   }
 
   // --- 2FA ---

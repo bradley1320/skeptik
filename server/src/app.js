@@ -7,7 +7,6 @@ const Sentry = require('@sentry/node');
 const config = require('./config');
 const errorHandler = require('./middleware/errorHandler');
 const createAuthRouter = require('./modules/auth/auth.router');
-const webhookRouter = require('./modules/payments/payments.webhook');
 const { PrismaClient } = require('@prisma/client');
 
 if (process.env.SENTRY_DSN) {
@@ -44,9 +43,6 @@ app.use(
   })
 );
 
-// Stripe webhook needs raw body — must be mounted BEFORE express.json()
-app.use('/api/webhooks/stripe', webhookRouter);
-
 // Body parsing with size limit (100KB)
 app.use(express.json({ limit: '100kb' }));
 
@@ -75,8 +71,6 @@ app.use('/api/auth', createAuthRouter(prisma));
 const scanRouter = require('./modules/scanner/scanner.router');
 const scansRouter = require('./modules/scanner/scans.router');
 const usersRouter = require('./modules/users/users.router');
-const paymentsRouter = require('./modules/payments/payments.router');
-const adminRouter = require('./modules/admin/admin.router');
 
 const { getSharedScan } = require('./modules/scanner/scanner.controller');
 
@@ -91,8 +85,6 @@ const sharedScanLimiter = rateLimit({
 app.use('/api/scan', scanRouter);
 app.use('/api/scans', scansRouter);
 app.use('/api/users', usersRouter);
-app.use('/api/payments', paymentsRouter);
-app.use('/api/admin', adminRouter);
 app.get('/api/shared/:token', sharedScanLimiter, getSharedScan);
 
 // Global error handler

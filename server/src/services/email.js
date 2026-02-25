@@ -45,43 +45,7 @@ async function sendPasswordResetEmail(email, token) {
   });
 }
 
-async function sendSubscriptionChangeEmail(email, action) {
-  if (!resend) return;
-
-  const subjects = {
-    activated: 'Skeptik — Pro activated',
-    canceled: 'Skeptik — Pro canceled',
-    past_due: 'Skeptik — Payment failed',
-  };
-
-  const bodies = {
-    activated: `
-      <p>Pro is active on your account.</p>
-      <p>Unlimited scans, URL scanning, full history, analytics, result sharing, and CSV export are now available.</p>
-      <p><a href="${config.clientUrl}/dashboard">Open Dashboard</a></p>
-    `,
-    canceled: `
-      <p>Your Pro subscription has been canceled.</p>
-      <p>Pro access continues until the end of your current billing period. After that, your account reverts to the Free plan.</p>
-      <p><a href="${config.clientUrl}/pricing">Resubscribe</a></p>
-    `,
-    past_due: `
-      <p>Your latest payment for Skeptik Pro could not be processed.</p>
-      <p>Update your payment method to maintain Pro access.</p>
-      <p><a href="${config.clientUrl}/settings">Update Payment Method</a></p>
-    `,
-  };
-
-  await resend.emails.send({
-    from: 'Skeptik <noreply@skeptik.app>',
-    to: email,
-    subject: subjects[action] || 'Skeptik subscription update',
-    html: bodies[action] || '<p>Your subscription has been updated.</p>',
-  });
-}
-
 module.exports = {
   sendVerificationEmail,
   sendPasswordResetEmail,
-  sendSubscriptionChangeEmail,
 };

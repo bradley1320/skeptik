@@ -107,11 +107,8 @@ function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
                 </span>
               </div>
             </div>
-            <div className="text-right shrink-0 space-y-1">
+            <div className="text-right shrink-0">
               <p className="text-ink-3 text-xs">{formatDate(scan.createdAt)}</p>
-              <span className="inline-block px-2 py-0.5 rounded-[3px] text-[10px] font-mono font-medium bg-raised text-ink-3 uppercase">
-                {scan.inputType || 'text'}
-              </span>
             </div>
           </div>
         </button>

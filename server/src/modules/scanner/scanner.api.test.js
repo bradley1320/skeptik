@@ -16,7 +16,6 @@ jest.mock('bcrypt', () => ({
 }));
 
 jest.mock('../../middleware/rateLimiter', () => ({
-  freeTierLimiter: jest.fn(() => (req, res, next) => next()),
   scanRateLimiter: jest.fn(() => (req, res, next) => next()),
 }));
 
@@ -31,7 +30,7 @@ config.jwt.refreshSecret = 'test-refresh-secret';
 
 const { app } = require('../../app');
 
-function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com', tier: 'FREE' }) {
+function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com' }) {
   return jwt.sign(payload, config.jwt.accessSecret, { expiresIn: '15m' });
 }
 
@@ -97,31 +96,6 @@ describe('POST /api/scan (authenticated)', () => {
     expect(res.body).toHaveProperty('trustScore');
     expect(res.body).toHaveProperty('verdict');
     expect(res.body).toHaveProperty('flags');
-  });
-});
-
-describe('POST /api/scan/pro', () => {
-  test('requires authentication (401)', async () => {
-    const res = await request(app)
-      .post('/api/scan/pro')
-      .send({ text: 'Some job posting text with requirements and qualifications.' });
-
-    expect(res.status).toBe(401);
-    expect(res.body.error).toBe('UNAUTHORIZED');
-  });
-
-  test('authenticated scan with text succeeds', async () => {
-    const token = makeToken();
-    mockPrisma.scan.create.mockResolvedValue({ id: 'scan-1' });
-
-    const res = await request(app)
-      .post('/api/scan/pro')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ text: 'Software Engineer at Acme Corp. Requirements: 3 years experience. Salary: $120,000/year.' });
-
-    expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty('trustScore');
-    expect(res.body).toHaveProperty('verdict');
   });
 });
 

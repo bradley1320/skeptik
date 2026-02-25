@@ -14,7 +14,7 @@ describe('ScanForm', () => {
     user: { id: 'u1', email: 'a@b.com', emailVerified: true },
   }
 
-  it('renders text mode by default', () => {
+  it('renders text area and submit button', () => {
     render(<ScanForm {...defaultProps} />)
     expect(screen.getByPlaceholderText(/Paste the full text/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Analyze Posting' })).toBeInTheDocument()
@@ -40,30 +40,9 @@ describe('ScanForm', () => {
     expect(screen.getByText('Scanning...')).toBeInTheDocument()
   })
 
-  it('allows URL mode for all users', () => {
-    render(<ScanForm {...defaultProps} />)
-    const urlButton = screen.getByRole('button', { name: /Scan URL/i })
-    expect(urlButton).not.toBeDisabled()
-    fireEvent.click(urlButton)
-    expect(screen.getByPlaceholderText(/https:\/\/example.com/)).toBeInTheDocument()
-  })
-
-  it('validates URL format in URL mode', () => {
-    const onScan = vi.fn()
-    const { container } = render(<ScanForm {...defaultProps} onScan={onScan} />)
-    fireEvent.click(screen.getByRole('button', { name: /Scan URL/i }))
-    fireEvent.change(screen.getByPlaceholderText(/https:\/\/example.com/), {
-      target: { value: 'not-a-url' },
-    })
-    fireEvent.submit(container.querySelector('form'))
-    expect(screen.getByText(/valid URL starting with http/)).toBeInTheDocument()
-    expect(onScan).not.toHaveBeenCalled()
-  })
-
   it('shows usage indicator when usage data provided', () => {
-    render(<ScanForm {...defaultProps} usage={{ textUsed: 3, textLimit: 10, urlUsed: 1, urlLimit: 3 }} />)
-    expect(screen.getByText('3/10 text')).toBeInTheDocument()
-    expect(screen.getByText('1/3 URL')).toBeInTheDocument()
+    render(<ScanForm {...defaultProps} usage={{ used: 5, limit: 25 }} />)
+    expect(screen.getByText('5/25 today')).toBeInTheDocument()
   })
 
   it('shows email verification required message when user is not verified', () => {

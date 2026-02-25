@@ -19,7 +19,7 @@ vi.mock('../hooks/useAuth', () => ({
 }))
 
 vi.mock('../services/users', () => ({
-  getUsage: vi.fn(() => Promise.resolve({ textUsed: 0, textLimit: 10, urlUsed: 0, urlLimit: 3, used: 0, limit: 13, tier: 'FREE' })),
+  getUsage: vi.fn(() => Promise.resolve({ used: 0, limit: 25 })),
 }))
 
 vi.mock('../services/auth', () => ({
@@ -65,9 +65,8 @@ describe('Landing', () => {
     expect(screen.getByPlaceholderText(/Paste the full text/)).toBeInTheDocument()
   })
 
-  it('shows subtext with pricing link', () => {
+  it('shows subtext about free scans', () => {
     renderLanding()
-    expect(screen.getByText(/Free tier/)).toBeInTheDocument()
-    expect(screen.getByText('Pricing')).toBeInTheDocument()
+    expect(screen.getByText(/25 scans\/day/)).toBeInTheDocument()
   })
 })

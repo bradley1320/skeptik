@@ -13,7 +13,7 @@ function optionalAuth(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, config.jwt.accessSecret, { algorithms: ['HS256'] });
-    req.user = { userId: decoded.userId, email: decoded.email, tier: decoded.tier };
+    req.user = { userId: decoded.userId, email: decoded.email };
   } catch {
     req.user = null;
   }
