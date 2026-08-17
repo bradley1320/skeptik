@@ -247,6 +247,24 @@ describe('POST /api/auth/logout', () => {
       }
     }
   });
+
+  // Logout used to clear this too, which made "remember this device for 30 days" last only
+  // until the next logout — the one moment it is supposed to cover. Keeping it is safe because
+  // revocation is server-side: password change, 2FA disable, session revocation and password
+  // reset all delete the trustedDevice rows, and login re-checks hash, owner and expiry.
+  test('leaves the trusted-device cookie intact so 2FA is not re-prompted', async () => {
+    const token = makeToken();
+    mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 1 });
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', ['refreshToken=some-token', 'trustedDevice=device-token']);
+
+    expect(res.status).toBe(200);
+    const cleared = (res.headers['set-cookie'] || []).filter((c) => c.startsWith('trustedDevice='));
+    expect(cleared).toEqual([]);
+  });
 });
 
 describe('GET /api/auth/verify-email', () => {

@@ -116,7 +116,12 @@ function makeController(authService) {
       const refreshToken = req.cookies?.refreshToken;
       await authService.logout(refreshToken);
       res.clearCookie('refreshToken', { path: '/' });
-      res.clearCookie('trustedDevice', { path: '/' });
+      // The trustedDevice cookie deliberately survives logout. Clearing it made "remember this
+      // device for 30 days" mean "until you log out" — which is exactly when it should apply.
+      // Safe to keep, because revocation is server-side: changing a password, disabling 2FA,
+      // revoking sessions and resetting a password all delete the trustedDevice rows, after
+      // which the cookie matches nothing. Login also re-checks the hash, the owning user, and
+      // the expiry on every use.
       return success(res, { message: 'Logged out successfully' });
     } catch (err) {
       next(err);
