@@ -63,6 +63,8 @@ function createAuthRouter(prisma) {
     legacyHeaders: false,
   });
   router.post('/resend-verification', authenticate, resendLimiter, controller.resendVerification);
+  // Keyed on IP, since a caller who cannot log in has no user id.
+  router.post('/resend-verification-public', resendLimiter, controller.resendVerificationPublic);
 
   return router;
 }

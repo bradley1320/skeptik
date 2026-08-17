@@ -405,6 +405,35 @@ class AuthService {
     return { message: 'Verification email sent' };
   }
 
+  /**
+   * Resend a verification link by email address, for someone who cannot log in.
+   * The authenticated variant above is useless to them: login 403s on an unverified account,
+   * so they can never obtain the token it requires. Mirrors forgotPassword — always resolves
+   * quietly so the endpoint cannot be used to enumerate registered addresses.
+   */
+  async resendVerificationByEmail(email) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail } });
+
+    // Nothing to do for unknown addresses, already-verified accounts, or Google sign-ins
+    // (which have no verification step). Caller reports success either way.
+    if (!user || user.emailVerified || user.authProvider === 'GOOGLE') {
+      return;
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const verifyToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const verifyTokenExp = new Date(Date.now() + VERIFY_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { verifyToken, verifyTokenExp },
+    });
+
+    await sendVerificationEmail(user.email, rawToken);
+  }
+
   async forgotPassword(email) {
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -461,7 +490,10 @@ class AuthService {
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
-        data: { passwordHash, resetToken: null, resetTokenExp: null },
+        // Completing a reset proves control of the mailbox, which is the same thing email
+        // verification establishes. Without this, a user whose 24h verification link expired
+        // is trapped: login 403s, and resend needs an access token they cannot obtain.
+        data: { passwordHash, resetToken: null, resetTokenExp: null, emailVerified: true },
       }),
       this.prisma.refreshToken.deleteMany({
         where: { userId: user.id },

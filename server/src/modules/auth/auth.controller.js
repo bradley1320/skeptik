@@ -141,6 +141,31 @@ function makeController(authService) {
     }
   }
 
+  // Unauthenticated counterpart, for users locked out by an expired verification link.
+  async function resendVerificationPublic(req, res, next) {
+    try {
+      const { email } = req.body;
+
+      if (!email) {
+        return error(res, 'VALIDATION_ERROR', 'Email is required', 400);
+      }
+
+      const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+      if (!emailRegex.test(email.trim())) {
+        return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
+      }
+
+      await authService.resendVerificationByEmail(email);
+
+      // Always return success to prevent email enumeration
+      return success(res, {
+        message: 'If that email needs verifying, a new link has been sent.',
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async function resendVerification(req, res, next) {
     try {
       const result = await authService.resendVerification(req.user.userId);
@@ -261,7 +286,7 @@ function makeController(authService) {
     }
   }
 
-  return { register, login, googleLogin, verify2FA, refresh, logout, verifyEmail, resendVerification, forgotPassword, resetPassword };
+  return { register, login, googleLogin, verify2FA, refresh, logout, verifyEmail, resendVerification, resendVerificationPublic, forgotPassword, resetPassword };
 }
 
 module.exports = makeController;

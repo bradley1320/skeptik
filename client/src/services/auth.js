@@ -44,6 +44,13 @@ export async function resendVerification() {
   return response.data
 }
 
+// For someone who cannot log in because their account is unverified — the authenticated
+// resend above is unreachable for them.
+export async function resendVerificationPublic(email) {
+  const response = await api.post('/auth/resend-verification-public', { email })
+  return response.data
+}
+
 export async function forgotPassword(email) {
   const response = await api.post('/auth/forgot-password', { email })
   return response.data

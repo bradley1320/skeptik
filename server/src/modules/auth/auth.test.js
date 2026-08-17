@@ -419,9 +419,17 @@ describe('POST /api/auth/reset-password', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/reset successfully/i);
+    // emailVerified is set here deliberately: completing a reset proves mailbox ownership.
+    // Without it, a user whose verification link expired can never log in again — login 403s
+    // and the authenticated resend endpoint is unreachable without a token.
     expect(mockPrisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-id-1' },
-      data: { passwordHash: '$2b$12$hashedpassword', resetToken: null, resetTokenExp: null },
+      data: {
+        passwordHash: '$2b$12$hashedpassword',
+        resetToken: null,
+        resetTokenExp: null,
+        emailVerified: true,
+      },
     });
     expect(mockPrisma.refreshToken.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'user-id-1' },
@@ -467,5 +475,62 @@ describe('POST /api/auth/reset-password', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('VALIDATION_ERROR');
     expect(res.body.message).toMatch(/8 characters/);
+  });
+});
+
+describe('POST /api/auth/resend-verification-public', () => {
+  // The authenticated resend endpoint is unreachable for the people who need it: login
+  // returns 403 for an unverified account, so they can never obtain the required token.
+  test('sends a fresh link for an unverified account (200)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-unverified',
+      email: 'stale@test.com',
+      emailVerified: false,
+      authProvider: 'LOCAL',
+    });
+    mockPrisma.user.update.mockResolvedValue({});
+
+    const res = await request(app)
+      .post('/api/auth/resend-verification-public')
+      .send({ email: 'stale@test.com' });
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.user.update).toHaveBeenCalled();
+  });
+
+  test('reports success for an unknown email without touching the database', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post('/api/auth/resend-verification-public')
+      .send({ email: 'nobody@test.com' });
+
+    // Generic success prevents using this endpoint to enumerate registered addresses.
+    expect(res.status).toBe(200);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  test('does nothing for an already-verified account', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-verified',
+      email: 'done@test.com',
+      emailVerified: true,
+      authProvider: 'LOCAL',
+    });
+
+    const res = await request(app)
+      .post('/api/auth/resend-verification-public')
+      .send({ email: 'done@test.com' });
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  test('rejects a malformed email (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/resend-verification-public')
+      .send({ email: 'not-an-email' });
+
+    expect(res.status).toBe(400);
   });
 });

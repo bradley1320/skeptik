@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { verify2FA } from '../services/auth'
+import { verify2FA, resendVerificationPublic } from '../services/auth'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
@@ -28,6 +28,10 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false)
   const googleBtnRef = useRef(null)
   const googleCallbackRef = useRef(null)
+
+  const [unverified, setUnverified] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [resendMsg, setResendMsg] = useState('')
 
   const [needs2FA, setNeeds2FA] = useState(false)
   const [tempToken, setTempToken] = useState(null)
@@ -99,8 +103,24 @@ export default function Login() {
       }
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)
+      setUnverified(err.errorCode === 'EMAIL_NOT_VERIFIED')
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  // Without this the account is a dead end: login is refused, and the authenticated resend
+  // endpoint needs a token that only a successful login provides.
+  const handleResend = async () => {
+    setResendMsg('')
+    setResending(true)
+    try {
+      const res = await resendVerificationPublic(email)
+      setResendMsg(res?.message || 'If that email needs verifying, a new link has been sent.')
+    } catch {
+      setResendMsg('Could not send right now. Please try again shortly.')
+    } finally {
+      setResending(false)
     }
   }
 
@@ -132,7 +152,23 @@ export default function Login() {
             {error && (
               <div className="mb-4 bg-scam/10 border border-scam/20 rounded-[6px] p-3 text-scam text-sm text-center">
                 {error}
+                {unverified && (
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={resending || !email.trim()}
+                      className="text-signal hover:text-signal-hover underline disabled:opacity-50 cursor-pointer"
+                    >
+                      {resending ? 'Sending...' : 'Send a new verification link'}
+                    </button>
+                  </div>
+                )}
               </div>
+            )}
+
+            {resendMsg && (
+              <div className="mb-4 text-ink-2 text-sm text-center">{resendMsg}</div>
             )}
 
             {needs2FA ? (

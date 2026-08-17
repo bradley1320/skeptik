@@ -36,6 +36,13 @@ if (config.env !== 'test') {
     'CLIENT_URL',
     // Without it, sendVerificationEmail resolves successfully having sent nothing.
     'RESEND_API_KEY',
+    // Falls back to JWT_ACCESS_SECRET when unset, which makes a 2FA temp token usable as a
+    // full access token. Listed here so a missing value reads as "not set" rather than as the
+    // more cryptic "must differ from JWT_ACCESS_SECRET" below.
+    'JWT_2FA_SECRET',
+    // Google sign-in is the only way into a GOOGLE-provider account: those rows have a NULL
+    // passwordHash, so password login cannot work for them.
+    'GOOGLE_CLIENT_ID',
   ];
   const problems = required.filter((key) => !process.env[key]).map((key) => `${key} is not set`);
 

@@ -6,7 +6,7 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "test": "jest",
-    "db:migrate": "npx prisma migrate dev",
+    "db:migrate:dev-only-never-against-production": "npx prisma migrate dev",
     "db:studio": "npx prisma studio",
     "db:deploy": "npx prisma migrate deploy"
   },
