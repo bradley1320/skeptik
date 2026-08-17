@@ -7,7 +7,7 @@ export default function Privacy() {
     <div className="py-16">
       <div className="max-w-[620px] mx-auto px-6">
         <h1 className="font-display text-2xl font-bold text-ink mb-2">Privacy Policy</h1>
-        <p className="text-ink-3 text-sm mb-10">Last updated: February 18, 2026</p>
+        <p className="text-ink-3 text-sm mb-10">Last updated: August 17, 2026</p>
 
         <div className="space-y-8 text-ink-2 leading-relaxed text-sm">
           <section>

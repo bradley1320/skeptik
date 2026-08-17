@@ -7,7 +7,7 @@ export default function Terms() {
     <div className="py-16">
       <div className="max-w-[620px] mx-auto px-6">
         <h1 className="font-display text-2xl font-bold text-ink mb-2">Terms of Service</h1>
-        <p className="text-ink-3 text-sm mb-10">Last updated: February 18, 2026</p>
+        <p className="text-ink-3 text-sm mb-10">Last updated: August 17, 2026</p>
 
         <div className="space-y-8 text-ink-2 leading-relaxed text-sm">
           <section>
@@ -83,7 +83,28 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">7. Limitation of Liability</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">7. Disclaimer of Warranties</h2>
+            <p>
+              THE SERVICE IS PROVIDED &ldquo;AS IS&rdquo; AND &ldquo;AS AVAILABLE&rdquo;, WITHOUT WARRANTY
+              OF ANY KIND, EXPRESS OR IMPLIED. TO THE MAXIMUM EXTENT PERMITTED BY LAW, WE DISCLAIM ALL
+              IMPLIED WARRANTIES, INCLUDING THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+              PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT.
+            </p>
+            <p className="mt-3">
+              We do not warrant that the Service will be uninterrupted, secure, or error-free, that its
+              analysis will be accurate or complete, or that any defect will be corrected. As set out in
+              section 3, the Service detects known patterns and will both miss real scams and flag genuine
+              job postings. No advice or information obtained from the Service creates any warranty not
+              expressly stated in these Terms.
+            </p>
+            <p className="mt-3">
+              Some jurisdictions do not allow the exclusion of implied warranties, so parts of this section
+              may not apply to you.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-ink mb-3">8. Limitation of Liability</h2>
             <p>
               To the maximum extent permitted by law, Skeptik and its operators shall not be liable for any
               indirect, incidental, special, consequential, or punitive damages, or any loss of profits or
@@ -96,10 +117,31 @@ export default function Terms() {
               <li>Unauthorized access to or alteration of your account or data</li>
               <li>Any interruption or cessation of the Service</li>
             </ul>
+            <p className="mt-3">
+              To the maximum extent permitted by law, our total aggregate liability to you for all claims
+              relating to the Service will not exceed the greater of the amount you paid us in the twelve
+              months before the claim arose, or one hundred US dollars (US$100). The Service is currently
+              provided free of charge.
+            </p>
+            <p className="mt-3">
+              Some jurisdictions do not allow certain limitations of liability, so parts of this section may
+              not apply to you. Nothing in these Terms excludes liability that cannot lawfully be excluded.
+            </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">8. Intellectual Property</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">9. Indemnification</h2>
+            <p>
+              You agree to indemnify and hold harmless Skeptik and its operators from any claim, demand,
+              loss, or expense, including reasonable legal fees, arising out of your use of the Service,
+              your violation of these Terms, your violation of any law or third-party right, or any content
+              you submit or publish through the Service — including any scan result you choose to share
+              publicly and any statement you make about a third party on the basis of it.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-ink mb-3">10. Intellectual Property</h2>
             <p>
               The Service, its original content, features, and functionality are owned by Skeptik. You retain
               ownership of any content you submit for analysis. By submitting content, you grant us a limited
@@ -108,16 +150,46 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">9. Termination</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">11. Termination</h2>
             <p>
               We reserve the right to suspend or terminate your access to the Service at any time, with or
               without cause, with or without notice. Upon termination, your right to use the Service ceases
-              immediately.
+              immediately. You may delete your account at any time from Settings, which permanently removes
+              your account and scan history.
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">10. Changes to Terms</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">12. Governing Law and Disputes</h2>
+            <p>
+              These Terms are governed by the laws of the State of Arkansas, United States, without regard
+              to its conflict of law rules. You and we agree that any dispute arising out of or relating to
+              these Terms or the Service will be brought exclusively in the state or federal courts located
+              in Arkansas, and you consent to personal jurisdiction there.
+            </p>
+            <p className="mt-3">
+              Before filing any claim, you agree to contact us at{' '}
+              <a href="mailto:support@skeptik.app" className="text-signal hover:text-signal-hover">
+                support@skeptik.app
+              </a>{' '}
+              and attempt to resolve the dispute informally for at least thirty days.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-ink mb-3">13. Severability and Entire Agreement</h2>
+            <p>
+              If any provision of these Terms is held unenforceable, that provision will be limited or
+              severed to the minimum extent necessary and the remaining provisions will stay in full force.
+              Our failure to enforce any right is not a waiver of it. These Terms, together with our{' '}
+              <Link to="/privacy" className="text-signal hover:text-signal-hover">Privacy Policy</Link>,
+              are the entire agreement between you and us regarding the Service. You may not assign these
+              Terms; we may assign them in connection with a merger, acquisition, or sale of assets.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-ink mb-3">14. Changes to Terms</h2>
             <p>
               We may modify these Terms at any time. We will notify registered users of material changes
               via email. Your continued use of the Service after changes take effect constitutes acceptance
@@ -126,7 +198,7 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">11. Contact</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">15. Contact</h2>
             <p>
               If you have questions about these Terms, contact us at{' '}
               <a href="mailto:support@skeptik.app" className="text-signal hover:text-signal-hover">
