@@ -21,7 +21,9 @@ const VERDICT_FILTERS = [
   { value: 'SUSPICIOUS', label: 'Suspicious' },
   { value: 'LIKELY_SCAM', label: 'Likely Scam' },
   { value: 'SCAM', label: 'Scam' },
-  { value: 'INCONCLUSIVE', label: 'Inconclusive' },
+  // No INCONCLUSIVE filter: that verdict is never persisted. scanner.controller.js returns
+  // before writing, because an inconclusive scan analyzed nothing worth keeping. The chip
+  // existed but could only ever return an empty list.
 ]
 
 function getScoreColorClass(score) {

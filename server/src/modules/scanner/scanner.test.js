@@ -552,7 +552,10 @@ describe('Detection Rate — Scam Accuracy', () => {
     { name: 'LEGIT_CONTRACT', text: LEGIT_CONTRACT },
   ];
 
-  test('90%+ scam detection rate (score < 50 for scam postings)', () => {
+  // NOT a measure of real-world accuracy. These are hand-written fixtures chosen to exercise
+  // specific rules, so passing says the rules still fire — nothing more. Real corpus numbers
+  // are ~13% detection at a 1.6% false positive rate; see datasets/run-emscad-regression.js.
+  test('every hand-written scam fixture still scores below 50', () => {
     let detected = 0;
     const failures = [];
 
@@ -572,7 +575,9 @@ describe('Detection Rate — Scam Accuracy', () => {
     expect(rate).toBeGreaterThanOrEqual(0.9);
   });
 
-  test('0% false positive rate (legit postings score >= 70)', () => {
+  // Likewise: these legit fixtures are a guardrail against rule regressions, not evidence of a
+  // 0% false positive rate. The measured rate on 16,896 real postings is 1.6%.
+  test('every hand-written legit fixture still scores at least 70', () => {
     const failures = [];
 
     for (const { name, text } of allLegit) {
