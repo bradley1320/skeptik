@@ -1,5 +1,13 @@
 import api from './api'
 
+// The scanner emits lowercase verdicts, but they are stored in a Prisma enum and come back
+// uppercase (SAFE, LIKELY_SCAM, ...). Normalize on read so stored scans render the same as
+// fresh ones. Analytics and the verdict filters intentionally keep the uppercase enum values.
+function normalizeVerdict(scan) {
+  if (!scan || typeof scan.verdict !== 'string') return scan
+  return { ...scan, verdict: scan.verdict.toLowerCase() }
+}
+
 export async function scanText(text) {
   const response = await api.post('/scan', { text })
   return response.data
@@ -10,12 +18,13 @@ export async function getScanHistory(page = 1, limit = 10, filters = {}) {
   if (filters.search) params.search = filters.search
   if (filters.verdict) params.verdict = filters.verdict
   const response = await api.get('/scans', { params })
-  return response.data
+  const data = response.data
+  return { ...data, scans: Array.isArray(data.scans) ? data.scans.map(normalizeVerdict) : data.scans }
 }
 
 export async function getScanById(id) {
   const response = await api.get(`/scans/${id}`)
-  return response.data
+  return normalizeVerdict(response.data)
 }
 
 export async function shareScan(id) {
@@ -30,7 +39,7 @@ export async function unshareScan(id) {
 
 export async function getSharedScan(token) {
   const response = await api.get(`/shared/${token}`)
-  return response.data
+  return normalizeVerdict(response.data)
 }
 
 export async function getAnalytics() {

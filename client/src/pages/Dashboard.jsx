@@ -7,7 +7,8 @@ import { useAuth } from '../hooks/useAuth'
 import ScanResult from '../components/ScanResult'
 
 const VERDICT_CONFIG = {
-  safe: { label: 'Low Risk', badgeClass: 'bg-safe/15 text-safe border border-safe/20' },
+  // "No flags" is not a clean bill of health — keep the history badge as neutral as the result card.
+  safe: { label: 'No flags', badgeClass: 'bg-[rgba(228,232,237,0.06)] text-ink-2 border border-[rgba(228,232,237,0.08)]' },
   suspicious: { label: 'Elevated Risk', badgeClass: 'bg-warn/10 text-warn border border-warn/10' },
   likely_scam: { label: 'High Risk', badgeClass: 'bg-danger/10 text-danger border border-danger/10' },
   scam: { label: 'Critical Risk', badgeClass: 'bg-scam/15 text-scam border border-scam/15' },
@@ -61,7 +62,8 @@ function SkeletonCard() {
 }
 
 function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
-  const verdictConfig = VERDICT_CONFIG[scan.verdict] || VERDICT_CONFIG.inconclusive
+  // Normalized in services/scanner.js, but stay tolerant of the raw uppercase enum.
+  const verdictConfig = VERDICT_CONFIG[String(scan.verdict || '').toLowerCase()] || VERDICT_CONFIG.inconclusive
   const scoreColor = getScoreColorClass(scan.trustScore)
   const inputText = scan.inputText || scan.inputUrl || ''
   const truncated = inputText.length > 100 ? inputText.slice(0, 100) + '...' : inputText

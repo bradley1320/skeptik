@@ -1,11 +1,16 @@
 import { HiQuestionMarkCircle } from 'react-icons/hi'
 
+// The scanner matches known scam patterns. Matching nothing is not evidence a posting is real,
+// so the "safe" state deliberately reports what we did rather than clearing the posting.
+const BLIND_SPOT_NOTE =
+  'Skeptik cannot detect postings that impersonate real companies. Verify the posting exists on the employer’s own careers site.'
+
 const VERDICT_CONFIG = {
   safe: {
-    label: 'Low Risk',
-    flagsHeading: 'No indicators found',
-    scoreClass: 'text-safe',
-    glassClass: 'glass-safe',
+    label: 'No red flags matched',
+    flagsHeading: 'No known scam patterns matched — this does not mean the posting is legitimate.',
+    scoreClass: 'text-ink',
+    glassClass: '',
   },
   suspicious: {
     label: 'Elevated Risk',
@@ -65,18 +70,21 @@ function ScanResult({ result }) {
   if (!result) return null
 
   const { trustScore, verdict, flags, metadata } = result
-  const config = VERDICT_CONFIG[verdict] || VERDICT_CONFIG.inconclusive
+  // Stored scans come back as the uppercase Prisma enum; fresh ones are lowercase.
+  const verdictKey = String(verdict || '').toLowerCase()
+  const config = VERDICT_CONFIG[verdictKey] || VERDICT_CONFIG.inconclusive
 
   // Inconclusive state
-  if (verdict === 'inconclusive') {
+  if (verdictKey === 'inconclusive') {
     return (
       <div className="glass w-full p-6 mt-6 text-center animate-fade-in">
         <div className="relative z-10">
           <HiQuestionMarkCircle className="mx-auto text-ink-2 w-12 h-12 mb-3" />
-          <h3 className="text-lg font-display font-semibold text-ink">Analysis Inconclusive</h3>
+          <h3 className="text-lg font-display font-semibold text-ink">Nothing to analyze yet</h3>
           <p className="text-ink-2 text-sm mt-2">
-            {metadata?.error || 'Insufficient content for analysis. Paste the full job posting text for best results.'}
+            {metadata?.reason || metadata?.error || 'Insufficient content for analysis. Paste the full job posting text for best results.'}
           </p>
+          <p className="text-ink-3 text-[12px] mt-3">This didn&rsquo;t count against your daily scans.</p>
         </div>
       </div>
     )
@@ -123,6 +131,26 @@ function ScanResult({ result }) {
           </div>
         )}
 
+        {/* Blind-spot note — the most common scam format leaves no keyword trace at all */}
+        {verdictKey === 'safe' && (
+          <p className="text-[13px] text-ink-2 leading-relaxed mt-4 pt-4 border-t border-edge">
+            {BLIND_SPOT_NOTE}
+          </p>
+        )}
+
+        <p className="text-[12px] text-ink-2 leading-relaxed mt-4">
+          Skeptik reports signals, not verdicts. It misses scams and it flags real jobs. Use it
+          alongside your own judgment, never instead of it.{' '}
+          {/* Appears on shared pages too, so a wrongly flagged employer has somewhere to go —
+              and it is our only channel for real-world false-positive reports. */}
+          <a
+            href="mailto:support@skeptik.app?subject=Incorrect%20scan%20result"
+            className="text-ink-2 underline hover:text-ink transition-colors"
+          >
+            Report an incorrect result
+          </a>.
+        </p>
+
         {/* Metadata */}
         {metadata && (
           <p className="text-center text-[11px] text-ink-3 font-mono mt-5">
@@ -131,10 +159,6 @@ function ScanResult({ result }) {
             {metadata.flagsFound != null && ` \u00B7 ${metadata.flagsFound} indicators`}
           </p>
         )}
-
-        <p className="text-center text-[11px] text-ink-3 leading-relaxed mt-3">
-          Automated analysis — not a substitute for personal judgment.
-        </p>
       </div>
     </div>
   )
