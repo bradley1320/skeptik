@@ -768,5 +768,47 @@ describe('Heuristics Engine', () => {
     });
   });
 
+
+  describe('critical patterns require a scam frame, not bare vocabulary', () => {
+    // A single critical hit forces score 0 / "scam" with no corroboration, so a bare phrase
+    // in an ordinary sentence used to condemn a real posting on one line of text.
+    const LEGIT_WITH_TRIGGER_WORDS = [
+      ['date of birth for a background check', 'Registered Nurse at Mercy General Hospital. Columbus, OH. Full-time, $78,000-$92,000 per year plus benefits. You will provide direct patient care on the medical-surgical floor, administer medications, and document in our EHR. Requirements: active RN license in Ohio, BSN preferred, two years acute care experience, BLS certification. Applicants will be asked to provide their date of birth for the required background check. Apply at mercygeneral.org/careers.'],
+      ['deposit checks as a teller duty', 'Bank Teller at First Community Credit Union. Dayton, OH, onsite. $19 per hour plus benefits. You will greet members, deposit checks, cash the check for members presenting valid identification, process transactions at the point of sale, and reconcile your drawer and the branch ledger daily. Requirements: high school diploma and one year of cash handling experience. Apply at firstcommunitycu.org/careers.'],
+      ['wire the funds as an AP duty', 'Accounts Payable Clerk at Harbor Logistics Inc. Columbus, OH, hybrid. $48,000 to $56,000 per year plus health, dental and 401k matching. You will process supplier invoices end to end, reconcile the ledger monthly, wire the funds to approved vendors after manager sign-off, and apply customer payments. Requirements: two years accounts payable experience and Excel proficiency. Apply at harborlogistics.com/careers.'],
+      ['registration fee collected as a duty', 'Registrar Assistant at Lakeside College. Cleveland, OH, onsite. Full-time, $21 per hour plus benefits and tuition remission. You will support the registrar office during enrollment, collect the student registration fee at the counter, issue receipts, answer questions about the processing fee schedule, and maintain records in Banner. Requirements: bachelor degree preferred and one year of administrative experience. Apply at lakeside.edu/jobs.'],
+      ['HR role that collects identifiers from new hires', 'Human Resources Onboarding Specialist at Meridian Health Group. Cincinnati, OH, hybrid. Full-time, $58,000 per year plus benefits. You will guide new hires through onboarding, verify I-9 employment eligibility documents, collect payroll setup information including date of birth and bank account details for direct deposit, and maintain personnel records in Workday. Requirements: two years of HR experience and strong attention to confidentiality. Apply at meridianhealth.org/careers.'],
+      ['passport copy in an application packet', 'Corporate Language Trainer. We will also require: a cover letter which outlines your language teaching philosophy, a copy of transcripts, a copy of passport, and telephone and e-mail contact for two references, one professional and one academic. Teaching experience in a corporate setting is preferred and a recognised teaching qualification is required for this role.'],
+    ];
+
+    test.each(LEGIT_WITH_TRIGGER_WORDS)('does not condemn a real posting for %s', (_label, text) => {
+      const result = scanner.analyzeText(text);
+      const criticals = result.flags.filter((f) => f.severity === 'critical');
+      expect(criticals).toEqual([]);
+      expect(result.verdict).not.toBe('scam');
+    });
+
+    // The same vocabulary in an actual scam frame must still fire.
+    const SCAMS = [
+      ['applicant is the one paying a fee', 'Immediate hiring, work from home, no experience needed and we will train you fully. To secure your position you must pay a one-time activation fee of $250 before your start date. This fee is non-refundable and covers onboarding materials. Send payment via Western Union today and reply to confirm your slot.'],
+      ['fake cheque with funds returned', 'Work from home data entry position with excellent pay and flexible hours. We will send you a check for $3,850 to cover your home office setup costs. Deposit the check into your personal account, purchase the required equipment from our approved vendor list, and wire the remaining funds back to our finance department within 24 hours.'],
+      ['identity harvesting behind onboarding language', 'Small business is looking to hire a part-time Remote Bookkeeper. You will manage accounts payable/receivable, reconcile bank statements, and prepare monthly reports using QuickBooks. Pay: $25/hour. To process your employment paperwork and set up direct deposit, we will need you to complete our onboarding form which includes your full legal name, date of birth, Social Security number, bank routing and account numbers, and a copy of your driver license. Please email the completed form to hr@smallbizaccounting-jobs.com.'],
+    ];
+
+    test.each(SCAMS)('still catches a scam that %s', (_label, text) => {
+      const result = scanner.analyzeText(text);
+      expect(result.verdict).toBe('scam');
+      expect(result.flags.some((f) => f.severity === 'critical')).toBe(true);
+    });
+
+    // Guard words are public knowledge; a scammer can simply include them. Two or more
+    // identifiers demanded from the reader fires regardless of surrounding framing.
+    test('benign framing does not launder a request for multiple identifiers', () => {
+      const laundered = 'Remote Administrative Assistant. As part of standard onboarding and I-9 employment eligibility verification for payroll and direct deposit setup, please send us your date of birth, your Social Security number, and a copy of your driver license so we can complete your background check paperwork before your first day.';
+      const result = scanner.analyzeText(laundered);
+      expect(result.flags.some((f) => f.rule === 'personal_info_request')).toBe(true);
+    });
+  });
+
 });
 

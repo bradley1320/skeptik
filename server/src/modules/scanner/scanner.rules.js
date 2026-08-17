@@ -4,6 +4,79 @@
  * Each rule takes job posting text and returns a flag object or null.
  */
 
+// ── Guards for `critical` patterns ───────────────────────────────────────────
+// A single critical hit forces trustScore 0 / verdict "scam" with no corroboration
+// (see _computeScore in scanner.service.js). That override is what drives detection of
+// modern scams, so it stays — but it means any critical pattern matching bare vocabulary
+// can be triggered by one ordinary sentence in a real posting. These helpers require the
+// scam *frame* (someone asking the applicant to hand over money or documents) rather than
+// the vocabulary alone, and stand down in contexts where the phrase is normal HR practice.
+
+// Asking for identity documents is routine once an offer exists or a check is underway.
+// Includes visa and relocation paperwork: roles abroad legitimately need passport copies.
+const BENIGN_ID_CONTEXT = /\b(?:background\s+(?:check|screening|investigation)|criminal\s+(?:record|history)|i-?9\b|e-?verify|employment\s+eligibility|right\s+to\s+work|work\s+authoriz|onboarding|new[- ]hire\s+paperwork|drug\s+(?:test|screen)|reference\s+check|payroll|benefits\s+enrollment|upon\s+hire|once\s+hired|if\s+hired|after\s+(?:an?\s+)?(?:offer|hire)|conditional\s+offer|equal\s+opportunity|eeo\b|visa|work\s+permit|residence\s+permit|relocation|sponsorship|immigration|apostille|notari[sz]ed|degree\s+certificate|diploma)\b/i;
+
+// A document checklist for an application. Deliberately excludes "resume"/"CV": scams ask for
+// those alongside ID all the time. Transcripts, references and a cover letter are a different
+// signal — nobody harvesting identities also wants two academic references.
+const APPLICATION_PACKET = /\b(?:cover\s+letter|transcripts?|references?|letters?\s+of\s+recommendation|writing\s+sample|portfolio|teaching\s+philosophy|statement\s+of\s+purpose)\b/i;
+
+// Identity documents inside an application packet are ordinary; used for the passport rule.
+const BENIGN_ID_OR_PACKET = new RegExp(`${BENIGN_ID_CONTEXT.source}|${APPLICATION_PACKET.source}`, 'i');
+
+// Money-transfer brands also appear when a company describes the industry it operates in
+// ("we integrate with transfer operators like Western Union") rather than instructing payment.
+const MONEY_INDUSTRY_CONTEXT = /\b(?:operators?|providers?|companies|competitors?|industry|remittance|fintech|payment\s+platforms?|integrat|partners?\s+(?:include|such)|clients?\s+(?:include|such))\b/i;
+
+// Handling money is the job itself for tellers, bookkeepers, cashiers and AP/AR clerks.
+const BENIGN_MONEY_CONTEXT = /\b(?:teller|cashier|bookkeep|account(?:s|ing)\s+(?:payable|receivable)|accounts\s+clerk|bank\s+branch|reconcil|ledger|invoice|customer\s+payments?|process\s+transactions?|point\s+of\s+sale|direct\s+deposit|pay\s?check|payroll)\b/i;
+
+// The applicant is being asked to hand something over. "you" alone is useless here — every
+// posting says "you will" — so this needs the applicant tied to a paying/sending verb.
+const APPLICANT_PAYS = /\b(?:you|your|applicants?|candidates?|employees?|new\s+hires?)\s+(?:\w+\s+){0,4}?(?:pay|pays|paying|send|sends|sending|submit|submits|remit|cover|covers|purchase|purchases|responsible\s+for)\b|\b(?:must|required\s+to|need\s+to|have\s+to|asked\s+to|obligated\s+to)\s+(?:\w+\s+){0,3}?(?:pay|send|submit|remit|purchase|cover|wire)\b|\bnon[- ]?refundable\b/i;
+
+// Collecting or processing a fee on the employer's behalf is a duty, not a demand.
+const FEE_AS_DUTY = /\b(?:collect|collects|collecting|receive|receives|receiving|handle|handles|handling|issue|issues|issuing|refund|refunds|waive|waived|post|posts|record|records|reconcile|answer\s+questions)\b/i;
+
+const REQUEST_VERB = /\b(?:send|submit|provide|share|email|text|forward|upload|give|pay|purchase|buy|deposit|wire|transfer|remit|required?|must|need(?:ed)?|asked)\b/i;
+
+/**
+ * True when `pattern` appears within `window` characters either side of a match — used to
+ * decide whether a bare phrase sits inside a scam frame or an ordinary one.
+ * `omitMatch` blanks the matched span first, so a guard cannot be satisfied by a word that
+ * is part of the phrase it is guarding (e.g. "processing" inside "processing fee").
+ */
+function nearMatch(text, index, length, pattern, window = 120, omitMatch = false) {
+  const start = Math.max(0, index - window);
+  const end = Math.min(text.length, index + length + window);
+  let slice = text.slice(start, end);
+  if (omitMatch) {
+    const relStart = index - start;
+    slice = slice.slice(0, relStart) + ' ' + slice.slice(relStart + length);
+  }
+  return pattern.test(slice);
+}
+
+/**
+ * Run guarded patterns: each entry is either a RegExp (already specific enough to stand
+ * alone) or { re, requires, excludes, window } for the bare-vocabulary ones.
+ * Returns the first match that survives its guards.
+ */
+function matchGuarded(text, entries) {
+  for (const entry of entries) {
+    const { re, requires, excludes, window, keepMatch } = entry instanceof RegExp ? { re: entry } : entry;
+    const match = text.match(re);
+    if (!match) continue;
+    // Exclusions blank the matched span by default so a guard cannot be satisfied by a word
+    // inside the phrase it guards. keepMatch opts out, for cases where the disambiguating
+    // word is part of the match ("transfer operators like Western Union").
+    if (excludes && nearMatch(text, match.index, match[0].length, excludes, window, !keepMatch)) continue;
+    if (requires && !nearMatch(text, match.index, match[0].length, requires, window)) continue;
+    return match;
+  }
+  return null;
+}
+
 const rules = [
   {
     id: 'urgency_language',
@@ -99,23 +172,75 @@ const rules = [
         /\b(?:send|provide|submit|share|give|need)\b[^.]{0,80}\bbank\s+(?:account|details|routing)\b/i,
         /\b(?:send|provide|submit|share|give|need)\b[^.]{0,80}\bcredit\s+card\s+(?:number|info|information|details)\b/i,
         /\b(?:send|provide|submit|share|give)\b[^.]{0,80}\brouting\s+number\b/i,
-        /\bdate\s+of\s+birth\b/i,
-        /\b(?:DOB|d\.o\.b\.)\b/,
-        /\bgovernment[- ]issued\s+(?:id|photo\s+id|identification)\b/i,
-        /\bcopy\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e|photo\s+id)\b/i,
-        /\bphoto\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e)\b/i,
+        // Bare identity vocabulary. A real posting saying "applicants will be asked for their
+        // date of birth for the required background check" scored 0 / Critical Risk on this
+        // one sentence, so each now needs a request aimed at the applicant and stands down
+        // inside ordinary hiring contexts.
+        { re: /\bdate\s+of\s+birth\b/i, requires: REQUEST_VERB, excludes: BENIGN_ID_CONTEXT },
+        { re: /\b(?:DOB|d\.o\.b\.)\b/, requires: REQUEST_VERB, excludes: BENIGN_ID_CONTEXT },
+        {
+          re: /\bgovernment[- ]issued\s+(?:id|photo\s+id|identification)\b/i,
+          requires: REQUEST_VERB,
+          excludes: BENIGN_ID_CONTEXT,
+          window: 300,
+        },
+        {
+          re: /\bcopy\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e|photo\s+id)\b/i,
+          requires: REQUEST_VERB,
+          excludes: BENIGN_ID_OR_PACKET,
+          window: 300,
+        },
+        {
+          re: /\bphoto\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e)\b/i,
+          requires: REQUEST_VERB,
+          excludes: BENIGN_ID_CONTEXT,
+          window: 300,
+        },
         /\bcomment\s+(?:below\s+)?(?:with\s+)?your\s+(?:name|phone|number)\b/i,
       ];
-      for (const pattern of patterns) {
-        const match = text.match(pattern);
-        if (match) {
+
+      // Aggravating check, run BEFORE the guards above. Those guards stand down inside
+      // ordinary hiring language — but a scammer can simply write that language, and they do:
+      // "to process your employment paperwork and set up direct deposit, complete our
+      // onboarding form which includes your date of birth, Social Security number, bank
+      // routing and account numbers, and a copy of your driver's licence."
+      // Every guard word there is benign. What is not benign is the shopping list. A real
+      // posting does not enumerate identifiers; it collects them in an HR system after hire.
+      // So two or more distinct sensitive items in one posting fires regardless of framing.
+      const SENSITIVE_ITEMS = [
+        [/\b(?:ssn|social\s+security\s+number)\b/i, 'Social Security number'],
+        [/\bdate\s+of\s+birth\b|\b(?:DOB|d\.o\.b\.)\b/i, 'date of birth'],
+        [/\bbank\s+(?:account|routing|details)\b|\brouting\s+number\b/i, 'bank account details'],
+        [/\bcredit\s+card\s+(?:number|info|information|details)\b/i, 'credit card details'],
+        [/\b(?:copy|photo|picture|scan)\s+of\s+(?:your\s+)?(?:id|passport|driver'?s?\s+licen[cs]e|photo\s+id)\b|\bgovernment[- ]issued\s+(?:id|photo\s+id|identification)\b/i, 'identity document'],
+        [/\bmother'?s?\s+maiden\s+name\b/i, "mother's maiden name"],
+      ];
+      // The items must be demanded FROM the reader. An HR or payroll role legitimately lists
+      // the same identifiers as things it collects from new hires on the employer's behalf —
+      // the tell is that such a posting never says "your date of birth".
+      const SECOND_PERSON_REQUEST = /\byour\b|\byou\s+(?:to\s+)?(?:provide|send|submit|complete|email|fill|upload|share|forward)\b/i;
+      const found = SENSITIVE_ITEMS.filter(([re]) => re.test(text));
+      if (found.length >= 2) {
+        const first = text.match(found[0][0]);
+        const addressedToReader = nearMatch(text, first.index, first[0].length, SECOND_PERSON_REQUEST, 200);
+        if (addressedToReader) {
           return {
             rule: this.id,
             severity: this.severity,
-            description: `Requests sensitive personal information: "${match[0]}"`,
-            evidence: extractEvidence(text, match.index, match[0].length),
+            description: `Requests multiple sensitive identifiers in one posting (${found.map(([, label]) => label).join(', ')}) — legitimate employers collect these after hire, not in a job ad`,
+            evidence: extractEvidence(text, first.index, first[0].length),
           };
         }
+      }
+
+      const match = matchGuarded(text, patterns);
+      if (match) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description: `Requests sensitive personal information: "${match[0]}"`,
+          evidence: extractEvidence(text, match.index, match[0].length),
+        };
       }
       return null;
     },
@@ -128,9 +253,15 @@ const rules = [
       const patterns = [
         /\bpay\s+(?:for\s+)?(?:training|materials)\b/i,
         /\bbuy\s+(?:equipment|supplies|materials|starter\s+kit)\b/i,
-        /\bprocessing\s+fee\b/i,
+        // Fee vocabulary alone also describes duties ("process customer registration fees"),
+        // so require the applicant to be the one paying.
+        { re: /\bprocessing\s+fee\b/i, requires: APPLICANT_PAYS, excludes: FEE_AS_DUTY },
         /\bstarter\s+kit\s+cost\b/i,
-        /\b(?:registration|application|enrollment)\s+fee\b/i,
+        {
+          re: /\b(?:registration|application|enrollment)\s+fee\b/i,
+          requires: APPLICANT_PAYS,
+          excludes: FEE_AS_DUTY,
+        },
         /\brequire[ds]?\s+(?:a\s+)?(?:deposit|payment|fee)\s+(?:before|upfront|in\s+advance)\b/i,
         /\b(?:deposit|payment|fee)\s+(?:required|needed)\s+(?:before|upfront|to\s+start|to\s+begin)\b/i,
         /\b(?:pay|send|submit)\b[^.]{0,40}\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
@@ -141,7 +272,11 @@ const rules = [
         // "deposit of $X" or "deposit: $X" (not salary deposit)
         /\b(?:security\s+)?deposit\s+(?:of|:)\s*\$\s*\d+/i,
         // "activation fee" / "one-time fee" to access job
-        /\b(?:activation|one[- ]time)\s+(?:fee|cost)\b/i,
+        {
+          re: /\b(?:activation|one[- ]time)\s+(?:fee|cost)\b/i,
+          requires: APPLICANT_PAYS,
+          excludes: FEE_AS_DUTY,
+        },
         // "Bring" + dollar amount: "must bring $700"
         /\bbring\s+(?:a\s+)?\$\s*\d+\s*(?:fee|deposit|payment|cash)\b/i,
         // "Unlock" with payment context
@@ -150,16 +285,14 @@ const rules = [
         // Invest + dollar amount in hiring/job context (not general business investment)
         /\b(?:invest|purchase)\b[^.]{0,40}\$\s*\d+[^.]{0,40}\b(?:background|start|begin|training|kit|fee)\b/i,
       ];
-      for (const pattern of patterns) {
-        const match = text.match(pattern);
-        if (match) {
-          return {
-            rule: this.id,
-            severity: this.severity,
-            description: `Requires upfront payment: "${match[0]}"`,
-            evidence: extractEvidence(text, match.index, match[0].length),
-          };
-        }
+      const match = matchGuarded(text, patterns);
+      if (match) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description: `Requires upfront payment: "${match[0]}"`,
+          evidence: extractEvidence(text, match.index, match[0].length),
+        };
       }
       return null;
     },
@@ -171,23 +304,37 @@ const rules = [
     severity: 'critical',
     check(text) {
       const patterns = [
-        // Western Union / MoneyGram only in payment instruction context (not as client names)
-        /\b(?:send|pay|transfer|wire)\b[^.]{0,60}\b(?:western\s+union|money\s*gram)\b/i,
-        /\b(?:via|through|using)\s+(?:western\s+union|money\s*gram)\b/i,
-        /\bwire\s+(?:the\s+)?(?:funds?|money|remaining|rest)\s+(?:to|back|via)\b/i,
-        /\bwire\s+(?:it|them)\s+(?:to|back)\b/i,
-        /\bsend\s+(?:the\s+)?(?:remaining|rest)\s+(?:funds?|money|amount)\b/i,
+        // Western Union / MoneyGram only in payment instruction context (not as client names
+        // or as the sector an employer describes itself as working in)
+        {
+          re: /\b(?:send|pay|transfer|wire)\b[^.]{0,60}\b(?:western\s+union|money\s*gram)\b/i,
+          excludes: MONEY_INDUSTRY_CONTEXT,
+          keepMatch: true,
+        },
+        {
+          re: /\b(?:via|through|using)\s+(?:western\s+union|money\s*gram)\b/i,
+          excludes: MONEY_INDUSTRY_CONTEXT,
+          keepMatch: true,
+        },
+        // Wiring funds is a genuine duty in finance and AP roles, so stand down there.
+        {
+          re: /\bwire\s+(?:the\s+)?(?:funds?|money|remaining|rest)\s+(?:to|back|via)\b/i,
+          excludes: BENIGN_MONEY_CONTEXT,
+        },
+        { re: /\bwire\s+(?:it|them)\s+(?:to|back)\b/i, excludes: BENIGN_MONEY_CONTEXT },
+        {
+          re: /\bsend\s+(?:the\s+)?(?:remaining|rest)\s+(?:funds?|money|amount)\b/i,
+          excludes: BENIGN_MONEY_CONTEXT,
+        },
       ];
-      for (const pattern of patterns) {
-        const match = text.match(pattern);
-        if (match) {
-          return {
-            rule: this.id,
-            severity: this.severity,
-            description: `Involves wire transfer or money wiring: "${match[0]}"`,
-            evidence: extractEvidence(text, match.index, match[0].length),
-          };
-        }
+      const match = matchGuarded(text, patterns);
+      if (match) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description: `Involves wire transfer or money wiring: "${match[0]}"`,
+          evidence: extractEvidence(text, match.index, match[0].length),
+        };
       }
       return null;
     },
@@ -266,28 +413,37 @@ const rules = [
     severity: 'critical',
     check(text) {
       const patterns = [
-        /\bdeposit\s+(?:the\s+)?(?:check|cheque)\b/i,
-        /\bcash\s+(?:the\s+)?(?:check|cheque)\b/i,
-        /\b(?:send|receive|get|deposit|cash)\s+(?:a\s+|the\s+|your\s+)?(?:check|cheque)\b/i,
+        // "deposit checks" and "cash the check" are duties for tellers, cashiers and
+        // bookkeepers, so these stand down when the posting is about handling money for a
+        // living rather than the applicant banking a cheque sent to them.
+        { re: /\bdeposit\s+(?:the\s+)?(?:check|cheque)\b/i, excludes: BENIGN_MONEY_CONTEXT },
+        { re: /\bcash\s+(?:the\s+)?(?:check|cheque)\b/i, excludes: BENIGN_MONEY_CONTEXT },
+        {
+          re: /\b(?:send|receive|get|deposit|cash)\s+(?:a\s+|the\s+|your\s+)?(?:check|cheque)\b/i,
+          excludes: BENIGN_MONEY_CONTEXT,
+        },
         /\bcheck\s+(?:in\s+)?advance\b/i,
-        /\breceive\s+(?:a\s+|your\s+)?(?:first\s+)?check\b/i,
+        { re: /\breceive\s+(?:a\s+|your\s+)?(?:first\s+)?check\b/i, excludes: BENIGN_MONEY_CONTEXT },
         /\bkeep\s+\$\s*\d+\s*(?:as\s+)?(?:your|payment|pay|salary|commission)\b/i,
         // Equipment purchase scam: "send you a check" + buy equipment + return remaining
         /\bsend\s+(?:you\s+)?(?:a\s+)?(?:check|cheque)\b[^.]*\b(?:purchase|buy|cover)\b/i,
-        /\bcertified\s+(?:check|cheque)\b/i,
+        { re: /\bcertified\s+(?:check|cheque)\b/i, excludes: BENIGN_MONEY_CONTEXT },
         /\badvance\s+payment\s+via\s+(?:certified\s+)?(?:check|cheque)\b/i,
-        /\b(?:return|send\s+back|forward)\s+(?:any\s+)?(?:remaining|unused|leftover|rest\s+of\s+(?:the\s+)?)\s*(?:funds?|money|balance|amount)\b/i,
+        // The "keep some, send the rest back" instruction — the core of the fake-cheque
+        // scam. Kept broad, but not when it describes handling company funds as a duty.
+        {
+          re: /\b(?:return|send\s+back|forward)\s+(?:any\s+)?(?:remaining|unused|leftover|rest\s+of\s+(?:the\s+)?)\s*(?:funds?|money|balance|amount)\b/i,
+          excludes: BENIGN_MONEY_CONTEXT,
+        },
       ];
-      for (const pattern of patterns) {
-        const match = text.match(pattern);
-        if (match) {
-          return {
-            rule: this.id,
-            severity: this.severity,
-            description: `Check deposit scam pattern detected: "${match[0]}"`,
-            evidence: extractEvidence(text, match.index, match[0].length),
-          };
-        }
+      const match = matchGuarded(text, patterns);
+      if (match) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description: `Check deposit scam pattern detected: "${match[0]}"`,
+          evidence: extractEvidence(text, match.index, match[0].length),
+        };
       }
       return null;
     },
