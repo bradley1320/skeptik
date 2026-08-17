@@ -726,5 +726,47 @@ describe('Heuristics Engine', () => {
     expect(result.metadata.heuristicsChecked).toBe(heuristics.length);
     expect(result.metadata.heuristicsChecked).toBe(6);
   });
+
+  describe('minimum-content gate', () => {
+    // Absence heuristics all fire at once on empty input, which used to render as
+    // "70 / Elevated Risk" with six official-looking findings on the word "hello".
+    test.each([
+      ['a single word', 'hello'],
+      ['punctuation only', '.....'],
+      ['a short legitimate posting', 'Software Engineer at Acme Corp. Full-time, $120,000/year. Requires 3 years React experience.'],
+    ])('returns inconclusive for %s', (_label, text) => {
+      const result = scanner.analyzeText(text);
+      expect(result.verdict).toBe('inconclusive');
+      expect(result.flags).toHaveLength(0);
+      expect(result.trustScore).toBe(0);
+      expect(result.metadata.reason).toEqual(expect.any(String));
+    });
+
+    test('returns inconclusive for long text that is not a job posting', () => {
+      const recipe = 'Preheat the oven to 350 degrees. Mix flour, sugar, and butter until smooth. '
+        + 'Add eggs one at a time, beating well after each addition. Fold in the vanilla extract '
+        + 'and a generous pinch of salt. Pour the batter into a greased pan and spread it evenly '
+        + 'with a spatula. Bake for 25 minutes until golden brown and a toothpick inserted in the '
+        + 'centre comes out clean. Let it cool completely before frosting.';
+      const result = scanner.analyzeText(recipe);
+      expect(result.verdict).toBe('inconclusive');
+      expect(result.metadata.reason).toMatch(/doesn't read like a job posting/);
+    });
+
+    // The gate must never swallow a real scam signal, however short the text is.
+    test('a short posting with a real scam signal is still scored, not gated', () => {
+      const shortScam = 'Wire $500 to activate your work-from-home starter kit. '
+        + 'Text us on Telegram at +1-555-0100 to begin immediately.';
+      const result = scanner.analyzeText(shortScam);
+      expect(result.verdict).not.toBe('inconclusive');
+      expect(result.flags.length).toBeGreaterThan(0);
+    });
+
+    test('full-length legitimate postings are unaffected by the gate', () => {
+      const result = scanner.analyzeText(LEGIT_SOFTWARE_ENGINEER);
+      expect(result.verdict).not.toBe('inconclusive');
+    });
+  });
+
 });
 

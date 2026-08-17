@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { resendVerification } from '../services/auth'
 
-const MAX_LENGTH = 50000
-const WARN_LENGTH = 45000
+const MAX_LENGTH = 15000
+const WARN_LENGTH = 13500
+// Mirrors MIN_WORD_COUNT in the scanner service, so we can warn before spending a request.
+const MIN_WORDS = 40
+
+function countWords(value) {
+  return value.trim().split(/\s+/).filter(Boolean).length
+}
 
 function ScanForm({ onScan, isLoading, usage, user }) {
   const [resending, setResending] = useState(false)
@@ -57,7 +63,14 @@ function ScanForm({ onScan, isLoading, usage, user }) {
       return
     }
     if (text.length > MAX_LENGTH) {
-      setValidationError('Text exceeds maximum length of 50,000 characters')
+      setValidationError(`Text exceeds the maximum length of ${MAX_LENGTH.toLocaleString()} characters`)
+      return
+    }
+    const words = countWords(text)
+    if (words < MIN_WORDS) {
+      setValidationError(
+        `That's only ${words} word${words === 1 ? '' : 's'}. Paste the full posting — at least ${MIN_WORDS} words — so there's something to analyze.`
+      )
       return
     }
     onScan({ text: text.trim() })
@@ -77,7 +90,7 @@ function ScanForm({ onScan, isLoading, usage, user }) {
   const isDisabled = !text.trim() || isLoading || isOverMax
 
   return (
-    <form onSubmit={handleSubmit} className="glass w-full p-5">
+    <form onSubmit={handleSubmit} className="glass-scan w-full p-5">
       <div className="relative z-10 space-y-3">
         <div className="relative">
           <textarea
@@ -86,7 +99,7 @@ function ScanForm({ onScan, isLoading, usage, user }) {
             placeholder="Paste the full text of a job listing here..."
             spellCheck="false"
             style={{ minHeight: '150px', maxHeight: '400px' }}
-            className="w-full bg-[rgba(7,9,14,0.5)] text-ink border border-edge rounded-[6px] px-3.5 py-3 resize-y font-body text-[14px] font-light leading-relaxed placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1),inset_0_0_20px_rgba(59,130,246,0.03)]"
+            className="w-full bg-[rgba(15,23,42,0.6)] text-ink border border-[rgba(148,163,184,0.1)] rounded-[6px] px-3.5 py-3 resize-y font-body text-[14px] font-light leading-relaxed placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.15),inset_0_0_20px_rgba(59,130,246,0.04)] shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)]"
           />
         </div>
 
@@ -103,8 +116,8 @@ function ScanForm({ onScan, isLoading, usage, user }) {
           <button
             type="submit"
             disabled={isDisabled}
-            className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed disabled:shadow-none rounded-[6px] px-7 py-2.5 transition-[background,box-shadow,transform] cursor-pointer active:scale-[0.98]"
-            style={{ boxShadow: !isDisabled ? '0 0 16px rgba(59, 130, 246, 0.2)' : 'none' }}
+            className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-[rgb(59,130,246)] hover:bg-[rgb(79,150,255)] disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-8 py-3 transition-[background,box-shadow,opacity,transform] cursor-pointer active:scale-[0.98]"
+            style={{ boxShadow: !isDisabled ? '0 4px 20px rgba(59, 130, 246, 0.4), 0 0 40px rgba(59, 130, 246, 0.15)' : 'none' }}
           >
             {isLoading ? (
               <span className="flex items-center gap-2">

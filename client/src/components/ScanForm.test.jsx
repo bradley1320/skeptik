@@ -25,14 +25,32 @@ describe('ScanForm', () => {
     expect(screen.getByRole('button', { name: 'Analyze Posting' })).toBeDisabled()
   })
 
+  // 40+ words, matching the scanner's minimum-content gate.
+  const validPosting =
+    'Customer Support Specialist at Northwind Systems. This is a full time remote position ' +
+    'based in Austin, TX. You will answer inbound tickets, escalate technical issues to the ' +
+    'engineering team, and maintain our internal documentation. Requirements include two years ' +
+    'of support experience and strong written communication skills. Salary is 55,000 dollars.'
+
   it('calls onScan with text on valid submission', () => {
     const onScan = vi.fn()
     render(<ScanForm {...defaultProps} onScan={onScan} />)
     fireEvent.change(screen.getByPlaceholderText(/Paste the full text/), {
-      target: { value: 'This is a job posting to check' },
+      target: { value: validPosting },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Posting' }))
-    expect(onScan).toHaveBeenCalledWith({ text: 'This is a job posting to check' })
+    expect(onScan).toHaveBeenCalledWith({ text: validPosting })
+  })
+
+  it('refuses to spend a scan on input too short to analyze', () => {
+    const onScan = vi.fn()
+    render(<ScanForm {...defaultProps} onScan={onScan} />)
+    fireEvent.change(screen.getByPlaceholderText(/Paste the full text/), {
+      target: { value: 'hello' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze Posting' }))
+    expect(onScan).not.toHaveBeenCalled()
+    expect(screen.getByText(/only 1 word/i)).toBeInTheDocument()
   })
 
   it('shows loading state when isLoading is true', () => {

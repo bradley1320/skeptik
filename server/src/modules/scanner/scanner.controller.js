@@ -4,7 +4,8 @@ const { sanitizeText } = require('../../utils/sanitize');
 const { ScannerService } = require('./scanner.service');
 
 const scanner = new ScannerService();
-const MAX_TEXT_LENGTH = 50000;
+// Must stay in sync with MAX_TEXT_LENGTH in scanner.service.js — see the ReDoS note there.
+const MAX_TEXT_LENGTH = 15000;
 
 async function scanAnonymous(req, res, next) {
   try {
@@ -25,6 +26,13 @@ async function scanAnonymous(req, res, next) {
     }
 
     const result = scanner.analyzeText(sanitizedText);
+
+    // An inconclusive scan analyzed nothing, so there is nothing worth keeping. Skipping the
+    // write keeps junk out of the user's history and stops unscored input from being a free,
+    // unbounded write path (the daily limiter already excludes INCONCLUSIVE from its count).
+    if (result.verdict === 'inconclusive') {
+      return success(res, result);
+    }
 
     const prisma = req.app.get('prisma');
     await prisma.scan.create({
