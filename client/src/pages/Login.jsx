@@ -35,7 +35,10 @@ export default function Login() {
   const [rememberDevice, setRememberDevice] = useState(true)
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID || user) return
+    // authLoading must gate this: while it is true the component renders a spinner and
+    // googleBtnRef is null, so an onload firing in that window skipped renderButton and never
+    // ran again. Most likely on a slow auth check with a warm Google CDN cache.
+    if (!GOOGLE_CLIENT_ID || user || authLoading) return
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true
@@ -56,7 +59,7 @@ export default function Login() {
     script.onerror = () => console.warn('Failed to load Google Sign-In SDK')
     document.head.appendChild(script)
     return () => { script.remove() }
-  }, [user])
+  }, [user, authLoading])
 
   googleCallbackRef.current = async (response) => {
     setError('')

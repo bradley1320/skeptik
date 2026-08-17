@@ -214,6 +214,16 @@ class AuthService {
       throw err;
     }
 
+    // Google will mint a token for an address the user has not proven they own. Trusting it
+    // would create an account with emailVerified: true and walk straight past requireVerified —
+    // and two identities collapsing into one account means shared scan history.
+    if (!payload.email || payload.email_verified !== true) {
+      const err = new Error('Invalid Google token');
+      err.code = 'INVALID_GOOGLE_TOKEN';
+      err.statusCode = 401;
+      throw err;
+    }
+
     const email = payload.email.toLowerCase();
 
     let user = await this.prisma.user.findUnique({ where: { email } });
