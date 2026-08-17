@@ -23,12 +23,38 @@ const config = {
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
 };
 
-// Validate required env vars at startup
+// Validate required env vars at startup.
+// In production these are fatal: booting without them yields a server that passes its health
+// check while silently failing — CORS rejecting every request, or verification emails that are
+// never sent and never error. Failing the deploy is far easier to diagnose than that.
 if (config.env !== 'test') {
-  const required = ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'];
-  const missing = required.filter((key) => !process.env[key]);
-  if (missing.length > 0) {
-    console.error(`WARNING: Missing required environment variables: ${missing.join(', ')}`);
+  const required = [
+    'DATABASE_URL',
+    'JWT_ACCESS_SECRET',
+    'JWT_REFRESH_SECRET',
+    // Builds the CORS allowlist AND every link in verification/reset emails.
+    'CLIENT_URL',
+    // Without it, sendVerificationEmail resolves successfully having sent nothing.
+    'RESEND_API_KEY',
+  ];
+  const problems = required.filter((key) => !process.env[key]).map((key) => `${key} is not set`);
+
+  if (config.env === 'production') {
+    if (/^https?:\/\/localhost/i.test(config.clientUrl)) {
+      problems.push('CLIENT_URL still points at localhost');
+    }
+    if (config.jwt.twoFactorSecret === config.jwt.accessSecret) {
+      problems.push('JWT_2FA_SECRET must be set to a different value than JWT_ACCESS_SECRET');
+    }
+  }
+
+  if (problems.length > 0) {
+    const detail = problems.map((p) => `  - ${p}`).join('\n');
+    if (config.env === 'production') {
+      console.error(`Refusing to start — invalid environment configuration:\n${detail}`);
+      process.exit(1);
+    }
+    console.error(`WARNING: environment configuration problems:\n${detail}`);
   }
 }
 

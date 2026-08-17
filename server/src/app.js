@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
+const morgan = require('morgan');
 const Sentry = require('@sentry/node');
 const config = require('./config');
 const errorHandler = require('./middleware/errorHandler');
@@ -18,6 +19,12 @@ if (process.env.SENTRY_DSN) {
 
 const prisma = new PrismaClient();
 const app = express();
+
+// Request logging. Without this, Railway's logs show the startup banner and nothing else —
+// there is no way to tell an outage from an absence of visitors, or to see a 403 storm.
+if (config.env !== 'test') {
+  app.use(morgan(config.env === 'production' ? 'combined' : 'dev'));
+}
 
 // Security headers
 app.use(helmet());
@@ -90,12 +97,6 @@ app.get('/api/shared/:token', sharedScanLimiter, getSharedScan);
 // Global error handler
 app.use(errorHandler);
 
-// Graceful shutdown — close Prisma connection pool
-async function shutdown() {
-  await prisma.$disconnect();
-  process.exit(0);
-}
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+// Signal handling lives in index.js so the HTTP server drains before Prisma disconnects.
 
 module.exports = { app, prisma };
