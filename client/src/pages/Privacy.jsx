@@ -31,7 +31,7 @@ export default function Privacy() {
             <ul className="list-disc list-inside space-y-2">
               <li>To provide and maintain the job posting analysis service</li>
               <li>To manage your account</li>
-              <li>To send transactional emails (verification, password reset, scam alerts)</li>
+              <li>To send transactional emails (email verification and password reset)</li>
               <li>To enforce usage limits and prevent abuse</li>
               <li>To improve the accuracy and quality of our analysis</li>
             </ul>
@@ -47,6 +47,8 @@ export default function Privacy() {
               <li><strong className="text-ink">Resend</strong> — transactional email delivery</li>
               <li><strong className="text-ink">Google</strong> — OAuth authentication (if you choose Google sign-in)</li>
               <li><strong className="text-ink">Railway</strong> — server hosting and database</li>
+              <li><strong className="text-ink">Vercel</strong> — website hosting and content delivery</li>
+              <li><strong className="text-ink">Sentry</strong> — error monitoring. Sentry is not configured to transmit personal identifiers.</li>
             </ul>
           </section>
 

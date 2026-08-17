@@ -29,7 +29,7 @@ function Landing() {
 
         {/* Scan card or auth prompt */}
         {!user ? (
-          <div className="glass w-full p-6 text-center">
+          <div className="glass-scan w-full p-6 text-center">
             <div className="relative z-10">
               <p className="text-ink font-medium mb-1.5">Sign in to start scanning</p>
               <p className="text-ink-2 text-sm mb-5">
@@ -38,8 +38,8 @@ function Landing() {
               <div className="flex items-center justify-center gap-3">
                 <Link
                   to="/signup"
-                  className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-signal hover:bg-signal-hover rounded-[6px] px-7 py-2.5 transition-colors"
-                  style={{ boxShadow: '0 0 16px rgba(59, 130, 246, 0.2)' }}
+                  className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-[rgb(59,130,246)] hover:bg-[rgb(79,150,255)] rounded-[6px] px-8 py-3 transition-colors"
+                  style={{ boxShadow: '0 4px 20px rgba(59, 130, 246, 0.4), 0 0 40px rgba(59, 130, 246, 0.15)' }}
                 >
                   Sign Up
                 </Link>
@@ -91,15 +91,6 @@ function Landing() {
           </p>
         )}
       </div>
-
-      {/* Footer */}
-      <footer className="w-full text-center text-[11px] text-ink-3 tracking-[0.3px] pt-8">
-        <Link to="/privacy" className="hover:text-ink-2 transition-colors">Privacy</Link>
-        {' · '}
-        <Link to="/terms" className="hover:text-ink-2 transition-colors">Terms</Link>
-        {' · '}
-        <span>&copy; 2026 Skeptik</span>
-      </footer>
     </div>
   )
 }

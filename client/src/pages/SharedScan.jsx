@@ -7,6 +7,17 @@ const btnPrimary = 'inline-block font-display font-semibold text-[13px] tracking
 
 export default function SharedScan() {
   useEffect(() => { document.title = 'Scan result — Skeptik' }, [])
+
+  // Belt and braces alongside robots.txt: these pages pair a named employer with an automated
+  // verdict, so they should not be indexed even if a crawler reaches one directly.
+  useEffect(() => {
+    const meta = document.createElement('meta')
+    meta.name = 'robots'
+    meta.content = 'noindex, nofollow'
+    document.head.appendChild(meta)
+    return () => { meta.remove() }
+  }, [])
+
   const { token } = useParams()
   const [scan, setScan] = useState(null)
   const [isLoading, setIsLoading] = useState(true)

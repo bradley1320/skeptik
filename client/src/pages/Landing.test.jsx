@@ -44,11 +44,7 @@ describe('Landing', () => {
     expect(screen.getByText(/Paste a job posting/)).toBeInTheDocument()
   })
 
-  it('renders footer with links', () => {
-    renderLanding()
-    expect(screen.getByText('Privacy')).toBeInTheDocument()
-    expect(screen.getByText('Terms')).toBeInTheDocument()
-  })
+  // The footer moved to Layout so it renders on every route — covered in Layout.test.jsx.
 
   it('shows sign-in prompt when not logged in', () => {
     renderLanding()

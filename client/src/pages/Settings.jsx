@@ -5,7 +5,6 @@ import {
   updateProfile, changePassword, deleteAccount,
   setup2FA, verify2FASetup, disable2FA,
   getSessions, revokeSession, revokeAllSessions,
-  updateNotificationPreferences,
 } from '../services/users'
 
 const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2.5 text-ink placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
@@ -53,8 +52,6 @@ export default function Settings() {
   const [sessions, setSessions] = useState(null)
   const [sessionsLoading, setSessionsLoading] = useState(false)
   const [sessionMessage, setSessionMessage] = useState(null)
-
-  const [notifLoading, setNotifLoading] = useState(false)
 
   const handleUpdateEmail = async (e) => {
     e.preventDefault()
@@ -203,15 +200,6 @@ export default function Settings() {
     } catch (err) {
       setSessionMessage({ type: 'error', text: err.message })
     }
-  }
-
-  const handleToggleNotifications = async () => {
-    setNotifLoading(true)
-    try {
-      const updated = await updateNotificationPreferences(!user?.emailNotifications)
-      setUser(updated)
-    } catch { /* ignore */ }
-    setNotifLoading(false)
   }
 
   const memberSince = user?.createdAt
@@ -487,31 +475,11 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Notification Preferences */}
-        <div className="glass p-5">
-          <div className="relative z-10">
-            <h2 className="font-display text-sm font-semibold text-ink mb-3">Notifications</h2>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[12px] text-ink-2">Email notifications</p>
-                <p className="text-[11px] text-ink-3 mt-0.5">Receive alerts for scam verdicts</p>
-              </div>
-              <button
-                onClick={handleToggleNotifications}
-                disabled={notifLoading}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                  user?.emailNotifications ? 'bg-signal' : 'bg-raised'
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                    user?.emailNotifications ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
-        </div>
+        {/* Notification Preferences — hidden until the feature exists.
+            The toggle worked and persisted to emailNotifications, but no send path reads it:
+            services/email.js only exports verification and password-reset senders. Offering a
+            switch for alerts we never send is a promise we do not keep. The column and the
+            handler stay so this is a one-line restore once scam alerts actually ship. */}
 
         {/* Account Info Section */}
         <div className="glass p-5">

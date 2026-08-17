@@ -27,7 +27,9 @@ export default function Signup() {
   const googleCallbackRef = useRef(null)
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID || user) return
+    // See Login.jsx — without authLoading here, an onload that fires during the auth check
+    // finds googleBtnRef null and the button never renders.
+    if (!GOOGLE_CLIENT_ID || user || authLoading) return
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true
@@ -48,7 +50,7 @@ export default function Signup() {
     script.onerror = () => console.warn('Failed to load Google Sign-In SDK')
     document.head.appendChild(script)
     return () => { script.remove() }
-  }, [user])
+  }, [user, authLoading])
 
   googleCallbackRef.current = async (response) => {
     setError('')
@@ -181,6 +183,15 @@ export default function Signup() {
                   placeholder="Confirm your password"
                 />
               </div>
+              {/* Clickwrap: the accuracy disclaimer in Terms §3 is the one users most need to
+                  have been shown, and until now nothing presented it before they signed up. */}
+              <p className="text-[11px] text-ink-3 leading-relaxed">
+                By creating an account you confirm you are 16 or older and agree to our{' '}
+                <Link to="/terms" className="text-ink-2 underline hover:text-ink transition-colors">Terms</Link>
+                {' '}and{' '}
+                <Link to="/privacy" className="text-ink-2 underline hover:text-ink transition-colors">Privacy Policy</Link>.
+                Skeptik reports scam signals and can be wrong in both directions.
+              </p>
               <button type="submit" disabled={isLoading} className={btnPrimary}>
                 {isLoading ? 'Creating account...' : 'Create Account'}
               </button>

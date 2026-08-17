@@ -1,3 +1,8 @@
 User-agent: *
 Allow: /
+
+# Shared results name real employers alongside an automated risk verdict. They are meant for
+# the person the link was sent to, not for the search index.
+Disallow: /shared/
+
 Sitemap: https://skeptik.app/sitemap.xml
