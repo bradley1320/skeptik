@@ -38,7 +38,7 @@ function Landing() {
               <div className="flex items-center justify-center gap-3">
                 <Link
                   to="/signup"
-                  className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-[rgb(59,130,246)] hover:bg-[rgb(79,150,255)] rounded-[6px] px-8 py-3 transition-colors"
+                  className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-signal-deep hover:bg-signal rounded-[6px] px-8 py-3 transition-colors"
                   style={{ boxShadow: '0 4px 20px rgba(59, 130, 246, 0.4), 0 0 40px rgba(59, 130, 246, 0.15)' }}
                 >
                   Sign Up

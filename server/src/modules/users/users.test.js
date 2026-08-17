@@ -201,16 +201,96 @@ describe('POST /api/users/me/password', () => {
 });
 
 describe('DELETE /api/users/me', () => {
-  test('deletes account (200)', async () => {
+  const localUser = {
+    id: 'test-user-id',
+    email: 'test@test.com',
+    authProvider: 'LOCAL',
+    passwordHash: '$2b$12$hashedpassword',
+  };
+
+  test('deletes account with the correct password (200)', async () => {
     const token = makeToken();
+    mockPrisma.user.findUnique.mockResolvedValue(localUser);
+    bcrypt.compare.mockResolvedValue(true);
     mockPrisma.user.delete.mockResolvedValue({});
+
+    const res = await request(app)
+      .delete('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'CorrectPass1!' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Account deleted successfully');
+    expect(mockPrisma.user.delete).toHaveBeenCalled();
+  });
+
+  // Deletion cascades to every scan, session and trusted device and cannot be undone.
+  // Changing a password already required re-authentication; this did not.
+  test('refuses to delete without a password (400)', async () => {
+    const token = makeToken();
+    mockPrisma.user.findUnique.mockResolvedValue(localUser);
 
     const res = await request(app)
       .delete('/api/users/me')
       .set('Authorization', `Bearer ${token}`);
 
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('PASSWORD_REQUIRED');
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+  });
+
+  test('refuses to delete with an incorrect password (403)', async () => {
+    const token = makeToken();
+    mockPrisma.user.findUnique.mockResolvedValue(localUser);
+    bcrypt.compare.mockResolvedValue(false);
+
+    const res = await request(app)
+      .delete('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'WrongPass1!' });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('INCORRECT_PASSWORD');
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+  });
+
+  // Google accounts have a NULL passwordHash, so they confirm by typing their address.
+  test('deletes a Google account when the typed email matches (200)', async () => {
+    const token = makeToken();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id',
+      email: 'test@test.com',
+      authProvider: 'GOOGLE',
+      passwordHash: null,
+    });
+    mockPrisma.user.delete.mockResolvedValue({});
+
+    const res = await request(app)
+      .delete('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ confirmEmail: 'TEST@test.com' });
+
     expect(res.status).toBe(200);
-    expect(res.body.message).toBe('Account deleted successfully');
+    expect(mockPrisma.user.delete).toHaveBeenCalled();
+  });
+
+  test('refuses a Google account when the typed email does not match (400)', async () => {
+    const token = makeToken();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id',
+      email: 'test@test.com',
+      authProvider: 'GOOGLE',
+      passwordHash: null,
+    });
+
+    const res = await request(app)
+      .delete('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ confirmEmail: 'someone-else@test.com' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('CONFIRMATION_REQUIRED');
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
   });
 
   test('returns 401 without auth', async () => {

@@ -109,7 +109,40 @@ class UsersService {
     });
   }
 
-  async deleteAccount(userId) {
+  /**
+   * Permanently delete the account. Cascades to scans, sessions and trusted devices, and
+   * cannot be undone — so it re-authenticates, the same as changing a password or email did.
+   * Until now the only irreversible action was the one requiring nothing.
+   * Google accounts have a NULL passwordHash and confirm by typing their email instead.
+   */
+  async deleteAccount(userId, confirmation = {}) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw Object.assign(new Error('User not found'), { code: 'NOT_FOUND', statusCode: 404 });
+
+    if (user.authProvider === 'GOOGLE') {
+      const typed = (confirmation.confirmEmail || '').trim().toLowerCase();
+      if (typed !== user.email.toLowerCase()) {
+        throw Object.assign(new Error('Type your email address to confirm deletion'), {
+          code: 'CONFIRMATION_REQUIRED',
+          statusCode: 400,
+        });
+      }
+    } else {
+      if (!confirmation.currentPassword) {
+        throw Object.assign(new Error('Current password is required to delete your account'), {
+          code: 'PASSWORD_REQUIRED',
+          statusCode: 400,
+        });
+      }
+      const isValid = await bcrypt.compare(confirmation.currentPassword, user.passwordHash);
+      if (!isValid) {
+        throw Object.assign(new Error('Current password is incorrect'), {
+          code: 'INCORRECT_PASSWORD',
+          statusCode: 403,
+        });
+      }
+    }
+
     await this.prisma.user.delete({ where: { id: userId } });
   }
 

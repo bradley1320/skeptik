@@ -409,7 +409,7 @@ export default function Dashboard() {
               onClick={() => handleVerdictFilter(f.value)}
               className={`px-3 py-1 rounded-[3px] text-[11px] font-medium transition-colors ${
                 verdictFilter === f.value
-                  ? 'bg-signal text-white'
+                  ? 'bg-signal-deep text-white'
                   : 'bg-raised text-ink-3 border border-edge hover:border-edge-light hover:text-ink-2'
               }`}
             >
@@ -464,7 +464,7 @@ export default function Dashboard() {
                 <p className="text-ink-3 text-sm mb-6">Scan a job posting to see results here.</p>
                 <Link
                   to="/"
-                  className="inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover rounded-[6px] px-6 py-2.5 transition-colors"
+                  className="inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal-deep hover:bg-signal rounded-[6px] px-6 py-2.5 transition-colors"
                 >
                   Check a Job Posting
                 </Link>

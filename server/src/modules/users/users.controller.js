@@ -82,11 +82,15 @@ async function updateProfile(req, res, next) {
 
 async function deleteAccount(req, res, next) {
   try {
+    const { currentPassword, confirmEmail } = req.body || {};
     const service = getService(req.app.get('prisma'));
-    await service.deleteAccount(req.user.userId);
+    await service.deleteAccount(req.user.userId, { currentPassword, confirmEmail });
 
     return success(res, { message: 'Account deleted successfully' });
   } catch (err) {
+    if (['PASSWORD_REQUIRED', 'INCORRECT_PASSWORD', 'CONFIRMATION_REQUIRED', 'NOT_FOUND'].includes(err.code)) {
+      return error(res, err.code, err.message, err.statusCode);
+    }
     next(err);
   }
 }

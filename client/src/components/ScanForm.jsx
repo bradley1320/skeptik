@@ -85,7 +85,7 @@ function ScanForm({ onScan, isLoading, usage, user }) {
     ? 'text-scam'
     : isOverWarn
       ? 'text-warn'
-      : 'text-ink-3'
+      : 'text-ink-2'
 
   const isDisabled = !text.trim() || isLoading || isOverMax
 
@@ -99,7 +99,7 @@ function ScanForm({ onScan, isLoading, usage, user }) {
             placeholder="Paste the full text of a job listing here..."
             spellCheck="false"
             style={{ minHeight: '150px', maxHeight: '400px' }}
-            className="w-full bg-[rgba(15,23,42,0.6)] text-ink border border-[rgba(148,163,184,0.1)] rounded-[6px] px-3.5 py-3 resize-y font-body text-[14px] font-light leading-relaxed placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.15),inset_0_0_20px_rgba(59,130,246,0.04)] shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)]"
+            className="w-full bg-[rgba(15,23,42,0.6)] text-ink border border-[rgba(148,163,184,0.1)] rounded-[6px] px-3.5 py-3 resize-y font-body text-[14px] font-light leading-relaxed placeholder-ink-2 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.15),inset_0_0_20px_rgba(59,130,246,0.04)] shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)]"
           />
         </div>
 
@@ -116,7 +116,7 @@ function ScanForm({ onScan, isLoading, usage, user }) {
           <button
             type="submit"
             disabled={isDisabled}
-            className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-[rgb(59,130,246)] hover:bg-[rgb(79,150,255)] disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-8 py-3 transition-[background,box-shadow,opacity,transform] cursor-pointer active:scale-[0.98]"
+            className="font-display font-semibold text-[13px] tracking-[1.5px] uppercase text-white bg-signal-deep hover:bg-signal disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-8 py-3 transition-[background,box-shadow,opacity,transform] cursor-pointer active:scale-[0.98]"
             style={{ boxShadow: !isDisabled ? '0 4px 20px rgba(59, 130, 246, 0.4), 0 0 40px rgba(59, 130, 246, 0.15)' : 'none' }}
           >
             {isLoading ? (
@@ -144,7 +144,7 @@ function ScanForm({ onScan, isLoading, usage, user }) {
                 style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }}
               />
             </div>
-            <span className={usage.used >= usage.limit ? 'text-scam' : 'text-ink-3'}>
+            <span className={usage.used >= usage.limit ? 'text-scam' : 'text-ink-2'}>
               {usage.used}/{usage.limit} today
             </span>
           </div>

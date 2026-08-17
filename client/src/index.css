@@ -11,10 +11,18 @@
   --color-raised: #151b24;
   --color-edge: #1e2a38;
   --color-edge-light: #2a3a4d;
-  --color-ink: #e4e8ed;
-  --color-ink-2: #8b95a5;
-  --color-ink-3: #4e5a6b;
-  --color-signal: #3b82f6;
+  /* Contrast ratios below are against --color-base (#07090e) and the raised .glass-scan
+     surface (#243044). WCAG AA needs 4.5:1 for normal text; our users are frequently
+     stressed job-seekers reading on a phone outdoors, so these are not decorative targets. */
+  --color-ink: #e4e8ed;   /* 16.2 : 1 on base */
+  --color-ink-2: #94a0b0; /*  7.5 on base, 5.0 on glass-scan — safe on both surfaces */
+  --color-ink-3: #7c8798; /*  5.5 on base. Only 3.7 on glass-scan, so use ink-2 there */
+
+  /* One blue cannot do both jobs: bright enough to read as a link on near-black is too
+     light to carry white button text. signal is for links, borders and glow; signal-deep
+     is the button fill, where white sits on top (5.2 : 1). */
+  --color-signal: #3b82f6;      /* 5.4 : 1 as a link on base */
+  --color-signal-deep: #2563eb; /* white on this = 5.2 : 1 */
   --color-signal-hover: #5b9bf7;
   --color-safe: #34d399;
   --color-warn: #fbbf24;

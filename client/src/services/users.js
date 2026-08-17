@@ -15,8 +15,10 @@ export async function changePassword(currentPassword, newPassword) {
   return response.data
 }
 
-export async function deleteAccount() {
-  const response = await api.delete('/users/me')
+// Re-authentication payload: { currentPassword } for password accounts, { confirmEmail } for
+// Google accounts, which have no password to check against.
+export async function deleteAccount(confirmation = {}) {
+  const response = await api.delete('/users/me', { data: confirmation })
   return response.data
 }
 

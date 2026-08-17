@@ -25,7 +25,7 @@ export default class ErrorBoundary extends Component {
             <p className="text-ink-2 text-sm mb-6">An unexpected error occurred. Please try refreshing the page.</p>
             <button
               onClick={() => { this.setState({ hasError: false }); window.location.href = '/' }}
-              className="inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover rounded-[6px] px-6 py-2.5 transition-colors cursor-pointer"
+              className="inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal-deep hover:bg-signal rounded-[6px] px-6 py-2.5 transition-colors cursor-pointer"
             >
               Go Home
             </button>

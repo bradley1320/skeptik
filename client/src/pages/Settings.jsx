@@ -8,7 +8,7 @@ import {
 } from '../services/users'
 
 const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2.5 text-ink placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
-const btnPrimary = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
+const btnPrimary = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-white bg-signal-deep hover:bg-signal disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
 const btnSecondary = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-ink-2 bg-raised hover:bg-surface rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
 const btnDanger = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-scam border border-scam/30 hover:bg-scam/10 disabled:opacity-50 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
 
@@ -33,9 +33,13 @@ export default function Settings() {
   const navigate = useNavigate()
 
   const [email, setEmail] = useState(user?.email || '')
+  const [emailPassword, setEmailPassword] = useState('')
   const [isUpdating, setIsUpdating] = useState(false)
+  const emailChanged = !!email.trim() && email.trim().toLowerCase() !== (user?.email || '').toLowerCase()
   const [isDeleting, setIsDeleting] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState('')
+  const [deleteMessage, setDeleteMessage] = useState(null)
   const [message, setMessage] = useState(null)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -59,14 +63,26 @@ export default function Settings() {
     setMessage(null)
     setIsUpdating(true)
     try {
-      const updated = await updateProfile({ email })
+      // The API requires the current password for a password-based account. Sending it is
+      // what makes this form work at all — without it the request 400s on a field the UI
+      // never rendered.
+      const updated = await updateProfile({ email, currentPassword: emailPassword })
       setUser(updated)
-      setMessage({ type: 'success', text: 'Email updated successfully.' })
+      setEmailPassword('')
+      setMessage({
+        type: 'success',
+        text: 'Email updated. Check the new address for a verification link — you will need it to scan again.',
+      })
     } catch (err) {
+      const byCode = {
+        PASSWORD_REQUIRED: 'Enter your current password to change your email.',
+        INCORRECT_PASSWORD: 'That password is incorrect.',
+        GOOGLE_ACCOUNT: 'Email cannot be changed for accounts that sign in with Google.',
+      }
       if (err.status === 409) {
         setMessage({ type: 'error', text: 'Email already in use.' })
       } else {
-        setMessage({ type: 'error', text: err.message || 'Failed to update email.' })
+        setMessage({ type: 'error', text: byCode[err.errorCode] || err.message || 'Failed to update email.' })
       }
     } finally {
       setIsUpdating(false)
@@ -112,14 +128,23 @@ export default function Settings() {
     }
   }
 
+  const isGoogle = user?.authProvider === 'GOOGLE'
+
   const handleDeleteAccount = async () => {
     setIsDeleting(true)
+    setDeleteMessage(null)
     try {
-      await deleteAccount()
+      // Re-authenticate: this cascades to every scan and session and cannot be undone.
+      await deleteAccount(isGoogle ? { confirmEmail: deleteConfirm } : { currentPassword: deleteConfirm })
       await logout()
       navigate('/')
     } catch (err) {
-      setMessage({ type: 'error', text: err.message || 'Failed to delete account.' })
+      const byCode = {
+        PASSWORD_REQUIRED: 'Enter your password to confirm.',
+        INCORRECT_PASSWORD: 'That password is incorrect.',
+        CONFIRMATION_REQUIRED: 'Type your email address exactly to confirm.',
+      }
+      setDeleteMessage(byCode[err.errorCode] || err.message || 'Failed to delete account.')
       setIsDeleting(false)
     }
   }
@@ -239,10 +264,32 @@ export default function Settings() {
                   placeholder="you@example.com"
                 />
               </div>
+              {/* Only shown once the address actually differs, and never for Google accounts,
+                  which have no password to confirm with. */}
+              {emailChanged && user?.authProvider !== 'GOOGLE' && (
+                <div>
+                  <label htmlFor="emailPassword" className="block text-[12px] font-medium text-ink-2 mb-1">
+                    Current Password
+                  </label>
+                  <input
+                    id="emailPassword"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={emailPassword}
+                    onChange={(e) => setEmailPassword(e.target.value)}
+                    className={inputClass}
+                    placeholder="Confirm it's you"
+                  />
+                  <p className="text-[11px] text-ink-3 mt-1">
+                    Changing your email signs you out of scanning until you verify the new address.
+                  </p>
+                </div>
+              )}
               <MessageBanner message={message} />
               <button
                 type="submit"
-                disabled={isUpdating || email === user?.email}
+                disabled={isUpdating || !emailChanged || (user?.authProvider !== 'GOOGLE' && !emailPassword)}
                 className={btnPrimary}
               >
                 {isUpdating ? 'Updating...' : 'Update Email'}
@@ -515,10 +562,25 @@ export default function Settings() {
                 <p className="text-[12px] text-scam/80">
                   Are you sure? This will permanently delete your account and all scan history. This cannot be undone.
                 </p>
+                <div>
+                  <label htmlFor="deleteConfirm" className="block text-[12px] font-medium text-ink-2 mb-1">
+                    {isGoogle ? `Type ${user?.email} to confirm` : 'Enter your password to confirm'}
+                  </label>
+                  <input
+                    id="deleteConfirm"
+                    type={isGoogle ? 'text' : 'password'}
+                    autoComplete={isGoogle ? 'off' : 'current-password'}
+                    value={deleteConfirm}
+                    onChange={(e) => setDeleteConfirm(e.target.value)}
+                    className={inputClass}
+                    placeholder={isGoogle ? 'you@example.com' : 'Your password'}
+                  />
+                </div>
+                {deleteMessage && <p className="text-[12px] text-scam">{deleteMessage}</p>}
                 <div className="flex gap-2">
                   <button
                     onClick={handleDeleteAccount}
-                    disabled={isDeleting}
+                    disabled={isDeleting || !deleteConfirm.trim()}
                     className="font-display font-semibold text-[12px] tracking-[1px] uppercase text-white bg-scam hover:bg-scam/80 disabled:opacity-50 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer"
                   >
                     {isDeleting ? 'Deleting...' : 'Yes, Delete My Account'}

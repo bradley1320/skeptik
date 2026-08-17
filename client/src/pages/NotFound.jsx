@@ -10,7 +10,7 @@ function NotFound() {
         <p className="text-lg text-ink-2 mb-8">This page doesn't exist.</p>
         <Link
           to="/"
-          className="inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal hover:bg-signal-hover rounded-[6px] px-6 py-2.5 transition-colors"
+          className="inline-block font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal-deep hover:bg-signal rounded-[6px] px-6 py-2.5 transition-colors"
         >
           Back to Home
         </Link>
