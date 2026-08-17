@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { success, error } = require('../../utils/responses');
 const { sanitizeText } = require('../../utils/sanitize');
 const { ScannerService } = require('./scanner.service');
+const { toPublicScan } = require('./scanner.share');
 
 const scanner = new ScannerService();
 // Must stay in sync with MAX_TEXT_LENGTH in scanner.service.js — see the ReDoS note there.
@@ -297,7 +298,10 @@ async function getSharedScan(req, res, next) {
       return error(res, 'NOT_FOUND', 'Shared scan not found', 404);
     }
 
-    return success(res, scan);
+    // Strip every trace of the posting before this leaves the server. Excluding inputText from
+    // the select above is not sufficient: flag evidence and descriptions quoted the text, and
+    // legacy metadata can hold a full scraped page. See scanner.share.js.
+    return success(res, toPublicScan(scan));
   } catch (err) {
     next(err);
   }

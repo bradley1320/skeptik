@@ -67,6 +67,13 @@ export default function SharedScan() {
 
       <ScanResult result={scan} />
 
+      {/* The recipient sees categories, not quotes. Say so, rather than letting the thinner
+          detail read as the whole story. */}
+      <p className="text-[12px] text-ink-2 leading-relaxed mt-5 text-center">
+        This shared view lists which indicators matched, but not the posting itself. Skeptik does
+        not publish the text that was scanned, or name the employer.
+      </p>
+
       <div className="text-center mt-8">
         <Link to="/" className={btnPrimary}>
           Check Your Own Job Posting
