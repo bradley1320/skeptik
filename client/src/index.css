@@ -21,8 +21,8 @@
   --color-danger: #f97316;
   --color-scam: #ef4444;
 
-  --color-glass-bg: rgba(13, 17, 23, 0.6);
-  --color-glass-border: rgba(59, 130, 246, 0.12);
+  --color-glass-bg: rgba(13, 17, 23, 0.65);
+  --color-glass-border: rgba(59, 130, 246, 0.15);
   --color-glass-shine: rgba(59, 130, 246, 0.04);
 }
 
@@ -75,6 +75,38 @@ body {
   right: 0;
   height: 50%;
   background: linear-gradient(180deg, var(--color-glass-shine), transparent);
+  pointer-events: none;
+}
+
+/* Elevated scan card — the primary interaction surface */
+.glass-scan {
+  background: rgb(36, 48, 68);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 4px 40px rgba(0, 0, 0, 0.5),
+    0 0 80px rgba(59, 130, 246, 0.08);
+}
+.glass-scan::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.25), transparent);
+  pointer-events: none;
+}
+.glass-scan::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.04), transparent);
   pointer-events: none;
 }
 
