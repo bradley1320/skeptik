@@ -46,6 +46,10 @@ function makeRefreshToken(payload = { userId: 'test-user-id', tokenId: 'token-id
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // clearAllMocks resets calls but keeps implementations, so give the rotation delete a default
+  // here: without it the happy path destructures a count from undefined, and a test that
+  // simulates losing the race would leak count:0 into every test after it.
+  mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 1 });
 });
 
 describe('POST /api/auth/register', () => {
@@ -266,6 +270,33 @@ describe('POST /api/auth/refresh', () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('INVALID_TOKEN');
+  });
+
+  // Two requests carrying the same cookie can both pass the lookup; only one can win the delete.
+  // The loser used to surface Prisma's P2025 as a 404 NOT_FOUND — a database detail escaping a
+  // public endpoint, and a code the client does not retry, so a burst of reloads signed the user
+  // out. It must report the same thing as any other lost race.
+  test('reports a lost rotation race as INVALID_TOKEN, not a 404', async () => {
+    const token = makeRefreshToken();
+    mockPrisma.refreshToken.findUnique.mockResolvedValue({
+      id: 'token-id-1',
+      token,
+      userId: 'test-user-id',
+      expiresAt: new Date(Date.now() + 86400000),
+    });
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id', email: 'test@test.com', emailVerified: true,
+    });
+    // Another request got there first.
+    mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 0 });
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', [`refreshToken=${token}`]);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('INVALID_TOKEN');
+    expect(mockPrisma.refreshToken.create).not.toHaveBeenCalled();
   });
 
   // The client uses these two codes to decide whether to stop trying. "No cookie" is proof there

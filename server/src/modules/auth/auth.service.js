@@ -311,9 +311,22 @@ class AuthService {
       { expiresIn: config.jwt.accessExpiresIn }
     );
 
-    // Rotate: delete old refresh token and issue a new one
+    // Rotate: delete old refresh token and issue a new one.
+    //
+    // deleteMany rather than delete, because two requests carrying the same cookie can both get
+    // past the lookup above and only one can win the delete. `delete` raises Prisma's P2025,
+    // which the error handler turns into a 404 NOT_FOUND — a database detail leaking out of a
+    // public endpoint, and a code the client has no reason to understand. Losing this race means
+    // exactly what losing the earlier one means, so report it identically and let the client
+    // retry with the token the winner just issued.
     const newRefreshTokenRecord = await this.prisma.$transaction(async (tx) => {
-      await tx.refreshToken.delete({ where: { id: record.id } });
+      const { count } = await tx.refreshToken.deleteMany({ where: { id: record.id } });
+      if (count === 0) {
+        const err = new Error('Invalid or expired refresh token');
+        err.code = 'INVALID_TOKEN';
+        err.statusCode = 401;
+        throw err;
+      }
       const newRecord = await tx.refreshToken.create({
         data: {
           userId: user.id,
