@@ -267,6 +267,22 @@ describe('POST /api/auth/refresh', () => {
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('INVALID_TOKEN');
   });
+
+  // The client uses these two codes to decide whether to stop trying. "No cookie" is proof there
+  // is no session; "cookie rejected" is not — rotation means a page load can lose a race and hold
+  // a token the winner just deleted, while the session is perfectly alive.
+  test('distinguishes no cookie at all from a rejected token', async () => {
+    const noCookie = await request(app).post('/api/auth/refresh');
+    expect(noCookie.status).toBe(401);
+    expect(noCookie.body.error).toBe('NO_SESSION');
+
+    mockPrisma.refreshToken.findUnique.mockResolvedValue(null);
+    const rejected = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', ['refreshToken=a-token-that-was-just-rotated-away']);
+    expect(rejected.status).toBe(401);
+    expect(rejected.body.error).toBe('INVALID_TOKEN');
+  });
 });
 
 describe('POST /api/auth/logout', () => {

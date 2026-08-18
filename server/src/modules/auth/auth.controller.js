@@ -104,7 +104,7 @@ function makeController(authService) {
 
       return success(res, { accessToken: result.accessToken });
     } catch (err) {
-      if (err.code === 'INVALID_TOKEN') {
+      if (err.code === 'INVALID_TOKEN' || err.code === 'NO_SESSION') {
         return error(res, err.code, err.message, err.statusCode);
       }
       next(err);

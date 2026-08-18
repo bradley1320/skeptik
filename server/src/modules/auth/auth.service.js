@@ -255,9 +255,14 @@ class AuthService {
   }
 
   async refresh(refreshToken) {
+    // No cookie at all is the only proof that there is no session. A cookie we reject is not:
+    // rotation deletes the old row, so two page loads racing with the same cookie leave the
+    // loser holding a token that no longer exists even though the session is perfectly alive.
+    // The client relies on this distinction to decide whether to stop trying — see
+    // client/src/utils/session.js.
     if (!refreshToken) {
-      const err = new Error('Invalid or expired refresh token');
-      err.code = 'INVALID_TOKEN';
+      const err = new Error('No session');
+      err.code = 'NO_SESSION';
       err.statusCode = 401;
       throw err;
     }

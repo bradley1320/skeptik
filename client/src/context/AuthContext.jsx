@@ -53,26 +53,50 @@ export function AuthProvider({ children }) {
   // Silent refresh on app load (rehydration)
   useEffect(() => {
     async function rehydrate() {
-      // Skip only when we have positively observed that there is no session — a failed refresh
-      // or an explicit logout. An absent hint means "we don't know" and must still try, or every
-      // already-signed-in user would be logged out the first time this ships.
+      // Skip only when we have positively observed that there is no session — a refresh that
+      // reported NO_SESSION, or an explicit logout. An absent hint means "we don't know" and must
+      // still try, or every already-signed-in user would be logged out the first time this ships.
       if (getSessionHint() === SESSION_NONE) {
         setIsLoading(false)
         return
       }
-      try {
-        const data = await authService.refreshToken()
-        updateToken(data.accessToken)
-        const profileRes = await api.get('/users/me')
-        setUser(profileRes.data)
-      } catch (err) {
-        setUser(null)
-        // Only a 401 proves there is no session. A 429, a 5xx or a dropped connection means we
-        // could not tell — recording 'none' on those would skip the refresh on every later load
-        // and silently sign out someone who is in fact still signed in.
-        updateToken(null, { recordHint: err?.status === 401 })
-      } finally {
-        setIsLoading(false)
+
+      // Two attempts, because a rejected token is usually a lost race rather than a dead session:
+      // refreshing rotates the token, so two page loads sent together leave one of them holding a
+      // row the other just deleted. By the retry the winner's Set-Cookie has landed, so the second
+      // attempt uses the new token and succeeds. Loading stays true across both, so a lost race
+      // never flashes a signed-out page on the way to being signed in.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const data = await authService.refreshToken()
+          updateToken(data.accessToken)
+          const profileRes = await api.get('/users/me')
+          setUser(profileRes.data)
+          setIsLoading(false)
+          return
+        } catch (err) {
+          // The browser sent no refresh cookie. That is the one genuine proof of no session, and
+          // the case this hint exists to spare from a pointless request on every later load.
+          if (err?.errorCode === 'NO_SESSION') {
+            setUser(null)
+            updateToken(null)
+            setIsLoading(false)
+            return
+          }
+
+          if (err?.errorCode === 'INVALID_TOKEN' && attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 250))
+            continue
+          }
+
+          // Everything else — a rate limit, a 5xx, a dropped connection, or a token still
+          // rejected after the retry — tells us nothing certain, so record nothing. The next load
+          // will try again rather than assuming the user is signed out.
+          setUser(null)
+          updateToken(null, { recordHint: false })
+          setIsLoading(false)
+          return
+        }
       }
     }
     rehydrate()

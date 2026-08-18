@@ -51,7 +51,10 @@ describe('AuthProvider bootstrap', () => {
   // otherwise the first load after this ships logs out everyone who is currently signed in.
   // If someone collapses the hint to a boolean, this is the test that fails.
   it('attempts a refresh when no hint has been stored yet', async () => {
-    authService.refreshToken.mockRejectedValue(new Error('no session'))
+    const err = new Error('No session')
+    err.status = 401
+    err.errorCode = 'NO_SESSION'
+    authService.refreshToken.mockRejectedValue(err)
 
     renderProvider()
 
@@ -80,9 +83,10 @@ describe('AuthProvider bootstrap', () => {
     expect(authService.refreshToken).not.toHaveBeenCalled()
   })
 
-  it('records none after a 401, so the next load skips it', async () => {
-    const err = new Error('no session')
+  it('records none when the server says there was no cookie, so the next load skips it', async () => {
+    const err = new Error('No session')
     err.status = 401
+    err.errorCode = 'NO_SESSION'
     authService.refreshToken.mockRejectedValue(err)
 
     renderProvider()
@@ -111,7 +115,9 @@ describe('AuthProvider bootstrap', () => {
   })
 
   it('records active after a successful login', async () => {
-    authService.refreshToken.mockRejectedValue(new Error('no session'))
+    authService.refreshToken.mockRejectedValue(
+      Object.assign(new Error('No session'), { status: 401, errorCode: 'NO_SESSION' })
+    )
     authService.login.mockResolvedValue({ user: { id: 'u1' }, accessToken: 'tok' })
 
     renderProvider()
@@ -135,8 +141,9 @@ describe('AuthProvider bootstrap', () => {
   })
 
   it('does not record a session for a registration, which issues no token', async () => {
-    const err = new Error('no session')
+    const err = new Error('No session')
     err.status = 401
+    err.errorCode = 'NO_SESSION'
     authService.refreshToken.mockRejectedValue(err)
     authService.register.mockResolvedValue({ email: 'a@b.com' })
 
@@ -146,5 +153,56 @@ describe('AuthProvider bootstrap', () => {
     await act(async () => { await ctx.register('a@b.com', 'Password1!') })
 
     expect(window.localStorage.getItem('skeptik.session')).toBe(SESSION_NONE)
+  })
+})
+
+describe('a refresh that loses the rotation race', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+    ctx = null
+  })
+
+  const raceLoss = () =>
+    Object.assign(new Error('Invalid or expired refresh token'), {
+      status: 401,
+      errorCode: 'INVALID_TOKEN',
+    })
+
+  // Refreshing rotates the token, so two page loads sent together leave one holding a row the
+  // other just deleted. The session is alive; this one merely lost. Retrying picks up the token
+  // the winner set.
+  it('retries once and signs the user in', async () => {
+    authService.refreshToken
+      .mockRejectedValueOnce(raceLoss())
+      .mockResolvedValueOnce({ accessToken: 'tok' })
+
+    renderProvider()
+
+    await waitFor(() => expect(screen.getByText('ready')).toBeInTheDocument())
+    expect(authService.refreshToken).toHaveBeenCalledTimes(2)
+    expect(ctx.user).toEqual({ id: 'u1', email: 'a@b.com' })
+  })
+
+  // The regression this whole change exists to prevent: recording 'none' here made a lost race a
+  // permanent sign-out, because every later load then skipped the refresh entirely.
+  it('records nothing even when the retry also fails', async () => {
+    window.localStorage.setItem('skeptik.session', SESSION_ACTIVE)
+    authService.refreshToken.mockRejectedValue(raceLoss())
+
+    renderProvider()
+
+    await waitFor(() => expect(screen.getByText('ready')).toBeInTheDocument())
+    expect(authService.refreshToken).toHaveBeenCalledTimes(2)
+    expect(window.localStorage.getItem('skeptik.session')).toBe(SESSION_ACTIVE)
+  })
+
+  it('gives up after one retry rather than hammering the endpoint', async () => {
+    authService.refreshToken.mockRejectedValue(raceLoss())
+
+    renderProvider()
+
+    await waitFor(() => expect(screen.getByText('ready')).toBeInTheDocument())
+    expect(authService.refreshToken).toHaveBeenCalledTimes(2)
   })
 })
