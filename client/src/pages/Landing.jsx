@@ -33,7 +33,8 @@ function Landing() {
             <div className="relative z-10">
               <p className="text-ink font-medium mb-1.5">Sign in to start scanning</p>
               <p className="text-ink-2 text-sm mb-5">
-                Create a free account to analyze job listings for scam indicators.
+                Create a free account and confirm your email — it takes about a minute.
+                25 scans a day, no card.
               </p>
               <div className="flex items-center justify-center gap-3">
                 <Link

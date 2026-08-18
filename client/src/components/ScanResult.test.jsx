@@ -19,6 +19,8 @@ describe('ScanResult', () => {
     expect(screen.getByText('85')).toBeInTheDocument()
     expect(screen.getByText('No red flags matched')).toBeInTheDocument()
     expect(screen.getByText(/does not mean the posting is legitimate/)).toBeInTheDocument()
+    // The rule at the render level, not just in the config: nothing tells the user "Safe".
+    expect(screen.queryByText('Safe')).not.toBeInTheDocument()
   })
 
   it('warns about the impersonation blind spot on a clean result', () => {

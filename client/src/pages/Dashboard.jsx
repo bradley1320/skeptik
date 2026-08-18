@@ -5,33 +5,8 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, 
 import { getScanHistory, shareScan, unshareScan, getAnalytics, exportScans } from '../services/scanner'
 import { useAuth } from '../hooks/useAuth'
 import ScanResult from '../components/ScanResult'
+import { getVerdict, VERDICT_FILTERS } from '../lib/verdict'
 
-const VERDICT_CONFIG = {
-  // "No flags" is not a clean bill of health — keep the history badge as neutral as the result card.
-  safe: { label: 'No flags', badgeClass: 'bg-[rgba(228,232,237,0.06)] text-ink-2 border border-[rgba(228,232,237,0.08)]' },
-  suspicious: { label: 'Elevated Risk', badgeClass: 'bg-warn/10 text-warn border border-warn/10' },
-  likely_scam: { label: 'High Risk', badgeClass: 'bg-danger/10 text-danger border border-danger/10' },
-  scam: { label: 'Critical Risk', badgeClass: 'bg-scam/15 text-scam border border-scam/15' },
-  inconclusive: { label: 'Inconclusive', badgeClass: 'bg-[rgba(228,232,237,0.06)] text-ink-3 border border-[rgba(228,232,237,0.06)]' },
-}
-
-const VERDICT_FILTERS = [
-  { value: '', label: 'All' },
-  { value: 'SAFE', label: 'Safe' },
-  { value: 'SUSPICIOUS', label: 'Suspicious' },
-  { value: 'LIKELY_SCAM', label: 'Likely Scam' },
-  { value: 'SCAM', label: 'Scam' },
-  // No INCONCLUSIVE filter: that verdict is never persisted. scanner.controller.js returns
-  // before writing, because an inconclusive scan analyzed nothing worth keeping. The chip
-  // existed but could only ever return an empty list.
-]
-
-function getScoreColorClass(score) {
-  if (score >= 80) return 'text-safe'
-  if (score >= 60) return 'text-warn'
-  if (score >= 40) return 'text-danger'
-  return 'text-scam'
-}
 
 function formatDate(dateString) {
   try {
@@ -65,8 +40,11 @@ function SkeletonCard() {
 
 function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
   // Normalized in services/scanner.js, but stay tolerant of the raw uppercase enum.
-  const verdictConfig = VERDICT_CONFIG[String(scan.verdict || '').toLowerCase()] || VERDICT_CONFIG.inconclusive
-  const scoreColor = getScoreColorClass(scan.trustScore)
+  const verdictConfig = getVerdict(scan.verdict)
+  // Colour the score by verdict, not by re-deriving the server's thresholds here. The old local
+  // copy painted 80+ green, so the same scan showed a green score in this row and a neutral one
+  // in the result card expanded directly beneath it.
+  const scoreColor = verdictConfig.scoreClass
   const inputText = scan.inputText || scan.inputUrl || ''
   const truncated = inputText.length > 100 ? inputText.slice(0, 100) + '...' : inputText
   const flagsCount = scan.metadata?.flagsFound ?? scan.flags?.length ?? 0
@@ -104,7 +82,7 @@ function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
               <p className="text-ink-2 text-sm truncate">{truncated || 'No input text'}</p>
               <div className="flex items-center gap-2 mt-1.5">
                 <span className={`inline-block px-2 py-0.5 rounded-[3px] text-[10px] font-semibold tracking-wide uppercase ${verdictConfig.badgeClass}`}>
-                  {verdictConfig.label}
+                  {verdictConfig.shortLabel}
                 </span>
                 <span className="text-ink-3 text-xs">
                   {flagsCount} flag{flagsCount !== 1 ? 's' : ''}
@@ -147,13 +125,6 @@ function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
   )
 }
 
-const VERDICT_COLORS = {
-  SAFE: '#34d399',
-  SUSPICIOUS: '#fbbf24',
-  LIKELY_SCAM: '#fb923c',
-  SCAM: '#f87171',
-  INCONCLUSIVE: '#94a3b8',
-}
 
 const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2 text-ink text-sm placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
 
@@ -276,6 +247,13 @@ export default function Dashboard() {
 
   const hasFilters = search || verdictFilter
 
+  // Analytics rows carry the uppercase enum. Resolve each to its display label and token colour
+  // once, so the chart never renders an enum or a colour that has drifted from the design tokens.
+  const verdictSlices = (analytics?.verdictDistribution ?? []).map((d) => {
+    const config = getVerdict(d.verdict)
+    return { ...d, name: config.shortLabel, fill: config.chartColor }
+  })
+
   const tooltipStyle = {
     backgroundColor: 'rgba(13, 17, 23, 0.9)',
     border: '1px solid rgba(59, 130, 246, 0.15)',
@@ -348,18 +326,21 @@ export default function Dashboard() {
                 {analytics.verdictDistribution.length > 0 ? (
                   <ResponsiveContainer width="100%" height={200}>
                     <PieChart>
+                      {/* Mapped to display labels first: nameKey drives both the slice label and
+                          the tooltip, and it used to be the raw enum — so the chart read
+                          "SAFE (12)" to the user. */}
                       <Pie
-                        data={analytics.verdictDistribution}
+                        data={verdictSlices}
                         dataKey="count"
-                        nameKey="verdict"
+                        nameKey="name"
                         cx="50%"
                         cy="50%"
                         outerRadius={70}
-                        label={({ verdict, count }) => `${verdict} (${count})`}
+                        label={({ name, count }) => `${name} (${count})`}
                         labelLine={false}
                       >
-                        {analytics.verdictDistribution.map((entry) => (
-                          <Cell key={entry.verdict} fill={VERDICT_COLORS[entry.verdict] || '#94a3b8'} />
+                        {verdictSlices.map((entry) => (
+                          <Cell key={entry.verdict} fill={entry.fill} />
                         ))}
                       </Pie>
                       <Tooltip contentStyle={tooltipStyle} />

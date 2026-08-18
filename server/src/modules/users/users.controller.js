@@ -1,5 +1,6 @@
 const { success, error } = require('../../utils/responses');
 const { UsersService } = require('./users.service');
+const { DAILY_SCAN_LIMIT } = require('../../middleware/rateLimiter');
 
 // --- 2FA brute-force rate limiter (in-memory) ---
 const twoFAAttempts = new Map();
@@ -146,7 +147,7 @@ async function getUsage(req, res, next) {
 
     return success(res, {
       used,
-      limit: 25,
+      limit: DAILY_SCAN_LIMIT,
     });
   } catch (err) {
     next(err);

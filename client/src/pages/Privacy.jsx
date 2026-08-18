@@ -55,8 +55,12 @@ export default function Privacy() {
           <section>
             <h2 className="text-lg font-semibold text-ink mb-3">5. Cookies</h2>
             <p>
-              We use an HTTP-only cookie to store your session refresh token. This cookie is essential for keeping
-              you logged in and cannot be disabled. We do not use tracking cookies or third-party advertising cookies.
+              We use an HTTP-only cookie to store your session refresh token. It lasts 7 days, is essential for
+              keeping you logged in, and cannot be disabled. If you enable two-factor authentication and choose
+              &quot;remember this device&quot;, we set a second HTTP-only cookie holding a random device token for 30 days,
+              so you are not asked for a code every time. It stays set when you log out, so the device is still
+              recognised next time; you can revoke it from Settings. We do not use tracking cookies or third-party
+              advertising cookies.
             </p>
           </section>
 
@@ -84,7 +88,7 @@ export default function Privacy() {
               <li>Access your personal data through your account settings</li>
               <li>Export your scan history</li>
               <li>Delete your account and all associated data at any time</li>
-              <li>Opt out of non-essential email notifications</li>
+              <li>Ask us any question about your data at support@skeptik.app</li>
             </ul>
           </section>
 
@@ -99,8 +103,9 @@ export default function Privacy() {
           <section>
             <h2 className="text-lg font-semibold text-ink mb-3">10. Changes to This Policy</h2>
             <p>
-              We may update this Privacy Policy from time to time. We will notify registered users of significant
-              changes via email. Continued use of the service after changes constitutes acceptance of the updated policy.
+              We may update this Privacy Policy from time to time. Significant changes will be posted here with a
+              new &quot;last updated&quot; date. Continued use of the service after changes constitutes acceptance of the
+              updated policy.
             </p>
           </section>
 

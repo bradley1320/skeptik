@@ -24,6 +24,8 @@
   --color-signal: #3b82f6;      /* 5.4 : 1 as a link on base */
   --color-signal-deep: #2563eb; /* white on this = 5.2 : 1 */
   --color-signal-hover: #5b9bf7;
+  /* The chart palette in src/lib/verdict.js mirrors these hexes, because recharts needs real
+     colour values rather than Tailwind classes. verdict.test.js fails if the two ever drift. */
   --color-safe: #34d399;
   --color-warn: #fbbf24;
   --color-danger: #f97316;
@@ -118,8 +120,9 @@ body {
   pointer-events: none;
 }
 
-/* Verdict-colored top shine overrides */
-.glass-safe::before { background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.3), transparent); }
+/* Verdict-colored top shine overrides.
+   There is deliberately no .glass-safe: a clean result gets no colour of its own, because the
+   scanner matching nothing is not evidence a posting is real. See src/lib/verdict.js. */
 .glass-warn::before { background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.3), transparent); }
 .glass-danger::before { background: linear-gradient(90deg, transparent, rgba(249, 115, 22, 0.3), transparent); }
 .glass-scam::before { background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.3), transparent); }

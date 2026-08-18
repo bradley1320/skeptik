@@ -22,8 +22,9 @@ export default function Terms() {
             <h2 className="text-lg font-semibold text-ink mb-3">2. Description of Service</h2>
             <p>
               Skeptik is a job posting analysis tool that uses pattern-based heuristics to identify potential
-              red flags in job listings. The Service provides trust scores, verdicts, and flag breakdowns to
-              help users make more informed decisions about job postings.
+              red flags in job listings. It reports which known scam patterns matched a posting, with a score and
+              a per-indicator breakdown, to help you make a more informed decision. It does not certify that any
+              posting is legitimate.
             </p>
           </section>
 
@@ -191,9 +192,9 @@ export default function Terms() {
           <section>
             <h2 className="text-lg font-semibold text-ink mb-3">14. Changes to Terms</h2>
             <p>
-              We may modify these Terms at any time. We will notify registered users of material changes
-              via email. Your continued use of the Service after changes take effect constitutes acceptance
-              of the new terms.
+              We may modify these Terms at any time. Material changes will be posted here with a new
+              &quot;last updated&quot; date. Your continued use of the Service after changes take effect constitutes
+              acceptance of the new terms.
             </p>
           </section>
 

@@ -188,8 +188,10 @@ class UsersService {
   }
 
   async getDailyUsage(userId) {
+    // Must match the limiter's boundary exactly, or the count shown and the count enforced
+    // disagree for part of every day. See middleware/rateLimiter.js.
     const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    startOfDay.setUTCHours(0, 0, 0, 0);
 
     const used = await this.prisma.scan.count({
       where: {

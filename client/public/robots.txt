@@ -1,8 +1,10 @@
 User-agent: *
 Allow: /
 
-# Shared results name real employers alongside an automated risk verdict. They are meant for
-# the person the link was sent to, not for the search index.
+# A shared result is a private link meant for one recipient, carrying an automated risk
+# assessment of a specific posting. It names no employer and republishes none of the posting
+# text - see server/src/modules/scanner/scanner.share.js - but it still has no business in a
+# search index.
 Disallow: /shared/
 
 Sitemap: https://skeptik.app/sitemap.xml

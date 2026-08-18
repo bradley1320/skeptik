@@ -1,42 +1,5 @@
 import { HiQuestionMarkCircle } from 'react-icons/hi'
-
-// The scanner matches known scam patterns. Matching nothing is not evidence a posting is real,
-// so the "safe" state deliberately reports what we did rather than clearing the posting.
-const BLIND_SPOT_NOTE =
-  'Skeptik cannot detect postings that impersonate real companies. Verify the posting exists on the employer’s own careers site.'
-
-const VERDICT_CONFIG = {
-  safe: {
-    label: 'No red flags matched',
-    flagsHeading: 'No known scam patterns matched — this does not mean the posting is legitimate.',
-    scoreClass: 'text-ink',
-    glassClass: '',
-  },
-  suspicious: {
-    label: 'Elevated Risk',
-    flagsHeading: 'Indicators detected',
-    scoreClass: 'text-warn',
-    glassClass: 'glass-warn',
-  },
-  likely_scam: {
-    label: 'High Risk',
-    flagsHeading: 'Multiple indicators detected',
-    scoreClass: 'text-danger',
-    glassClass: 'glass-danger',
-  },
-  scam: {
-    label: 'Critical Risk',
-    flagsHeading: 'Significant amount of indicators detected',
-    scoreClass: 'text-scam',
-    glassClass: 'glass-scam',
-  },
-  inconclusive: {
-    label: 'Inconclusive',
-    flagsHeading: '',
-    scoreClass: 'text-ink-2',
-    glassClass: '',
-  },
-}
+import { getVerdict, verdictKey } from '../lib/verdict'
 
 const SEVERITY_BADGE = {
   critical: 'bg-[rgba(239,68,68,0.2)] text-scam border border-[rgba(239,68,68,0.15)]',
@@ -70,12 +33,13 @@ function ScanResult({ result }) {
   if (!result) return null
 
   const { trustScore, verdict, flags, metadata } = result
-  // Stored scans come back as the uppercase Prisma enum; fresh ones are lowercase.
-  const verdictKey = String(verdict || '').toLowerCase()
-  const config = VERDICT_CONFIG[verdictKey] || VERDICT_CONFIG.inconclusive
+  // Stored scans come back as the uppercase Prisma enum; fresh ones are lowercase. getVerdict
+  // takes either.
+  const key = verdictKey(verdict)
+  const config = getVerdict(verdict)
 
   // Inconclusive state
-  if (verdictKey === 'inconclusive') {
+  if (key === 'inconclusive') {
     return (
       <div className="glass w-full p-6 mt-6 text-center animate-fade-in">
         <div className="relative z-10">
@@ -132,9 +96,9 @@ function ScanResult({ result }) {
         )}
 
         {/* Blind-spot note — the most common scam format leaves no keyword trace at all */}
-        {verdictKey === 'safe' && (
+        {config.blindSpotNote && (
           <p className="text-[13px] text-ink-2 leading-relaxed mt-4 pt-4 border-t border-edge">
-            {BLIND_SPOT_NOTE}
+            {config.blindSpotNote}
           </p>
         )}
 
