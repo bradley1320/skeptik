@@ -4,19 +4,39 @@ import { AuthProvider } from './context/AuthContext'
 import ErrorBoundary from './components/ErrorBoundary'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
+import { reloadOnceForStaleChunk, clearStaleChunkFlag } from './lib/staleChunk'
 
-const Landing = lazy(() => import('./pages/Landing'))
-const Login = lazy(() => import('./pages/Login'))
-const Signup = lazy(() => import('./pages/Signup'))
-const Dashboard = lazy(() => import('./pages/Dashboard'))
-const Settings = lazy(() => import('./pages/Settings'))
-const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
-const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
-const ResetPassword = lazy(() => import('./pages/ResetPassword'))
-const SharedScan = lazy(() => import('./pages/SharedScan'))
-const Privacy = lazy(() => import('./pages/Privacy'))
-const Terms = lazy(() => import('./pages/Terms'))
-const NotFound = lazy(() => import('./pages/NotFound'))
+// Routes are code-split, so each of these fetches a content-hashed file at navigation time. If a
+// deploy has replaced those files since this document was served, the fetch 404s. Reload once to
+// pick up the new index.html rather than showing an error screen for a stale tab.
+function lazyRoute(factory) {
+  return lazy(async () => {
+    try {
+      const module = await factory()
+      clearStaleChunkFlag()
+      return module
+    } catch (err) {
+      if (reloadOnceForStaleChunk()) {
+        // Never settles: the page is reloading, and resolving would flash the route first.
+        return new Promise(() => {})
+      }
+      throw err
+    }
+  })
+}
+
+const Landing = lazyRoute(() => import('./pages/Landing'))
+const Login = lazyRoute(() => import('./pages/Login'))
+const Signup = lazyRoute(() => import('./pages/Signup'))
+const Dashboard = lazyRoute(() => import('./pages/Dashboard'))
+const Settings = lazyRoute(() => import('./pages/Settings'))
+const VerifyEmail = lazyRoute(() => import('./pages/VerifyEmail'))
+const ForgotPassword = lazyRoute(() => import('./pages/ForgotPassword'))
+const ResetPassword = lazyRoute(() => import('./pages/ResetPassword'))
+const SharedScan = lazyRoute(() => import('./pages/SharedScan'))
+const Privacy = lazyRoute(() => import('./pages/Privacy'))
+const Terms = lazyRoute(() => import('./pages/Terms'))
+const NotFound = lazyRoute(() => import('./pages/NotFound'))
 
 function LoadingSpinner() {
   return (
