@@ -5,6 +5,7 @@ import api, {
   onTokenRefreshed,
   onAuthFailure,
 } from '../services/api'
+import { clearDraft } from '../utils/draft'
 import {
   getSessionHint,
   markSessionActive,
@@ -111,6 +112,8 @@ export function AuthProvider({ children }) {
     }
     setUser(null)
     updateToken(null)
+    // An explicit sign-out should not leave an unsent posting for the next person at this browser.
+    clearDraft()
   }
 
   const completeLogin = (userData, token) => {

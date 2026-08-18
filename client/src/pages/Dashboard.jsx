@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { HiOutlineSearch, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX, HiOutlineShare, HiOutlineClipboardCheck, HiOutlineDownload } from 'react-icons/hi'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
@@ -6,6 +6,9 @@ import { getScanHistory, shareScan, unshareScan, getAnalytics, exportScans } fro
 import { useAuth } from '../hooks/useAuth'
 import ScanResult from '../components/ScanResult'
 import { getVerdict, VERDICT_FILTERS } from '../lib/verdict'
+import { describeError } from '../lib/errors'
+import MessageBanner from '../components/MessageBanner'
+import Spinner from '../components/Spinner'
 
 
 function formatDate(dateString) {
@@ -38,6 +41,18 @@ function SkeletonCard() {
   )
 }
 
+// navigator.clipboard is absent over plain HTTP and throws when permission is denied, so the
+// unguarded write could reject after the link had already been created.
+async function copyToClipboard(text) {
+  try {
+    if (!navigator.clipboard?.writeText) return false
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
 function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
   // Normalized in services/scanner.js, but stay tolerant of the raw uppercase enum.
   const verdictConfig = getVerdict(scan.verdict)
@@ -49,21 +64,35 @@ function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
   const truncated = inputText.length > 100 ? inputText.slice(0, 100) + '...' : inputText
   const flagsCount = scan.metadata?.flagsFound ?? scan.flags?.length ?? 0
   const [copied, setCopied] = useState(false)
+  const [shareMessage, setShareMessage] = useState(null)
 
   async function handleShare(e) {
     e.stopPropagation()
-    const shareToken = await onShare(scan.id, scan.shareToken)
-    if (shareToken) {
+    setShareMessage(null)
+    try {
+      const shareToken = await onShare(scan.id, scan.shareToken)
       const url = `${window.location.origin}/shared/${shareToken}`
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      if (await copyToClipboard(url)) {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+      } else {
+        // The link was created; only the copy failed. Saying "share failed" would be a lie, and
+        // the user would have no way to reach a link that now exists.
+        setShareMessage({ type: 'info', text: `Link ready — copy it: ${url}` })
+      }
+    } catch (err) {
+      setShareMessage(describeError(err, 'Could not create a share link. Try again.'))
     }
   }
 
   async function handleUnshare(e) {
     e.stopPropagation()
-    await onUnshare(scan.id)
+    setShareMessage(null)
+    try {
+      await onUnshare(scan.id)
+    } catch (err) {
+      setShareMessage(describeError(err, 'Could not remove the share link. Try again.'))
+    }
   }
 
   return (
@@ -114,6 +143,11 @@ function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
             {copied ? 'Copied!' : 'Share'}
           </button>
         </div>
+        {shareMessage && (
+          <div className="relative z-10 px-4 pb-3">
+            <MessageBanner message={shareMessage} />
+          </div>
+        )}
       </div>
 
       {isExpanded && (
@@ -139,24 +173,40 @@ export default function Dashboard() {
   const [analytics, setAnalytics] = useState(null)
   const [showAnalytics, setShowAnalytics] = useState(false)
   const [exporting, setExporting] = useState(false)
+  // Each of these used to share the history `error`, or have no state at all. A failed export
+  // wrote into the history error and the scan list vanished with it.
+  const [exportMessage, setExportMessage] = useState(null)
+  const [analyticsError, setAnalyticsError] = useState(null)
+  const [analyticsLoading, setAnalyticsLoading] = useState(false)
 
   const [search, setSearch] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [verdictFilter, setVerdictFilter] = useState('')
 
+  const loadAnalytics = useCallback(() => {
+    setAnalyticsLoading(true)
+    setAnalyticsError(null)
+    getAnalytics()
+      .then(setAnalytics)
+      .catch((err) => setAnalyticsError(describeError(err, 'Unable to load analytics.')))
+      .finally(() => setAnalyticsLoading(false))
+  }, [])
+
   useEffect(() => {
-    if (!showAnalytics || analytics) return
-    let cancelled = false
-    getAnalytics().then((data) => { if (!cancelled) setAnalytics(data) }).catch(() => {})
-    return () => { cancelled = true }
-  }, [showAnalytics, analytics])
+    // The analyticsError guard stops a failed load retrying forever; clearing it in
+    // loadAnalytics is what re-arms this effect when the user presses Retry.
+    if (!showAnalytics || analytics || analyticsLoading || analyticsError) return
+    loadAnalytics()
+  }, [showAnalytics, analytics, analyticsLoading, analyticsError, loadAnalytics])
 
   async function handleExport() {
     setExporting(true)
+    setExportMessage(null)
     try {
       await exportScans()
-    } catch {
-      setError('Export failed. Please retry.')
+    } catch (err) {
+      // Its own state, not the history error: a failed download must not blank the scan list.
+      setExportMessage(describeError(err, 'Export failed. Please retry.'))
     }
     setExporting(false)
   }
@@ -225,24 +275,19 @@ export default function Dashboard() {
     setExpandedId(null)
   }
 
+  // Both of these used to swallow their errors, so a failed share looked exactly like a
+  // successful one that copied nothing. Let the rejection reach ScanCard, which is where the
+  // user pressed the button and where a message can appear next to it.
   async function handleShare(scanId, existingToken) {
     if (existingToken) return existingToken
-    try {
-      const data = await shareScan(scanId)
-      setScans((prev) => prev.map((s) => s.id === scanId ? { ...s, shareToken: data.shareToken } : s))
-      return data.shareToken
-    } catch {
-      return null
-    }
+    const data = await shareScan(scanId)
+    setScans((prev) => prev.map((s) => s.id === scanId ? { ...s, shareToken: data.shareToken } : s))
+    return data.shareToken
   }
 
   async function handleUnshare(scanId) {
-    try {
-      await unshareScan(scanId)
-      setScans((prev) => prev.map((s) => s.id === scanId ? { ...s, shareToken: null } : s))
-    } catch {
-      // silently fail
-    }
+    await unshareScan(scanId)
+    setScans((prev) => prev.map((s) => s.id === scanId ? { ...s, shareToken: null } : s))
   }
 
   const hasFilters = search || verdictFilter
@@ -283,11 +328,30 @@ export default function Dashboard() {
           </button>
         </div>
       </div>
+
+      {exportMessage && (
+        <MessageBanner
+          message={exportMessage}
+          onRetry={handleExport}
+          retryLabel="Retry export"
+          className="mt-3"
+        />
+      )}
       <p className="text-ink-3 text-sm mb-6">
         {isLoading ? 'Loading your scans...' : `${pagination.total} scan${pagination.total !== 1 ? 's' : ''}${hasFilters ? ' matching filters' : ''}`}
       </p>
 
       {/* Analytics section */}
+      {showAnalytics && analyticsLoading && (
+        <div className="glass p-12 mb-8 flex items-center justify-center">
+          <Spinner />
+        </div>
+      )}
+
+      {showAnalytics && analyticsError && (
+        <MessageBanner message={analyticsError} onRetry={loadAnalytics} className="mb-8" />
+      )}
+
       {showAnalytics && analytics && (
         <div className="mb-8 space-y-4">
           <div className="grid grid-cols-3 gap-3">

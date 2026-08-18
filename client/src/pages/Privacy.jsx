@@ -53,7 +53,7 @@ export default function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-ink mb-3">5. Cookies</h2>
+            <h2 className="text-lg font-semibold text-ink mb-3">5. Cookies and Browser Storage</h2>
             <p>
               We use an HTTP-only cookie to store your session refresh token. It lasts 7 days, is essential for
               keeping you logged in, and cannot be disabled. If you enable two-factor authentication and choose
@@ -61,6 +61,12 @@ export default function Privacy() {
               so you are not asked for a code every time. It stays set when you log out, so the device is still
               recognised next time; you can revoke it from Settings. We do not use tracking cookies or third-party
               advertising cookies.
+            </p>
+            <p className="mt-3">
+              If you paste a job posting but do not submit it, we keep that text in your browser&apos;s
+              session storage so it is not lost if you navigate away or your session expires. It never
+              leaves your device by this route, is cleared when you close the tab or sign out, and is
+              separate from the scans you choose to run, which are stored as described above.
             </p>
           </section>
 

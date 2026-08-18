@@ -5,17 +5,22 @@ import ScanResult from '../components/ScanResult'
 import { useScan } from '../hooks/useScan'
 import { useAuth } from '../hooks/useAuth'
 import { getUsage } from '../services/users'
+import MessageBanner from '../components/MessageBanner'
 
 function Landing() {
   useEffect(() => { document.title = 'Skeptik — Job Scam Scanner' }, [])
-  const { result: scanResult, isLoading, error, submitScan, resetScan } = useScan()
+  const { result: scanResult, isLoading, error, submitScan, retryScan, resetScan } = useScan()
   const { user } = useAuth()
   const [usage, setUsage] = useState(null)
+  const [usageUnavailable, setUsageUnavailable] = useState(false)
 
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    getUsage().then((data) => { if (!cancelled) setUsage(data) }).catch(() => {})
+    // Non-critical, so no banner — but say the meter is missing rather than silently hiding it.
+    getUsage()
+      .then((data) => { if (!cancelled) { setUsage(data); setUsageUnavailable(false) } })
+      .catch(() => { if (!cancelled) setUsageUnavailable(true) })
     return () => { cancelled = true }
   }, [user, scanResult])
 
@@ -54,21 +59,18 @@ function Landing() {
             </div>
           </div>
         ) : !scanResult ? (
-          <ScanForm onScan={submitScan} isLoading={isLoading} usage={usage} user={user} />
+          <ScanForm onScan={submitScan} isLoading={isLoading} usage={usage} usageUnavailable={usageUnavailable} user={user} />
         ) : null}
 
-        {/* Error states */}
-        {error === 'DAILY_LIMIT_REACHED' ? (
-          <div className="glass w-full p-5 mt-5 text-center">
-            <div className="relative z-10">
-              <p className="text-warn font-medium text-sm">You've used your 25 scans for today. Limits reset at midnight UTC.</p>
-            </div>
-          </div>
-        ) : error ? (
-          <div className="glass w-full p-4 mt-5 text-center">
-            <p className="relative z-10 text-scam text-sm">{error}</p>
-          </div>
-        ) : null}
+        {/* Every failure now has a title, human copy, and a retry where one makes sense. */}
+        {error && (
+          <MessageBanner
+            message={error}
+            onRetry={error.retryable ? retryScan : undefined}
+            retryLabel={isLoading ? 'Scanning...' : 'Try again'}
+            className="w-full mt-5"
+          />
+        )}
 
         {/* Results */}
         {scanResult && (

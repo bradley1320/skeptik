@@ -7,16 +7,21 @@ export default function VerificationBanner() {
   const [dismissed, setDismissed] = useState(false)
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
+  const [failure, setFailure] = useState('')
 
   if (!user || user.emailVerified || dismissed) return null
 
   const handleResend = async () => {
     setSending(true)
+    setFailure('')
     try {
       await resendVerification()
       setSent(true)
-    } catch {
-      // Silently fail — banner stays visible
+    } catch (err) {
+      // Was a bare `catch {}`: a rate-limited or already-verified resend produced no feedback at
+      // all, so the button just reset and nothing appeared to have happened. The server returns
+      // usable text for both.
+      setFailure(err?.message || 'Could not send right now — try again in a few minutes.')
     } finally {
       setSending(false)
     }
@@ -26,7 +31,7 @@ export default function VerificationBanner() {
     <div className="bg-warn/10 border-b border-warn/20 px-4 py-3">
       <div className="max-w-[720px] mx-auto flex items-center justify-between gap-4 flex-wrap">
         <p className="text-sm text-warn">
-          Email not verified. Check your inbox or resend below.
+          {failure || 'Email not verified. Check your inbox or resend below.'}
         </p>
         <div className="flex items-center gap-3">
           {sent ? (

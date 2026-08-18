@@ -6,26 +6,13 @@ import {
   setup2FA, verify2FASetup, disable2FA,
   getSessions, revokeSession, revokeAllSessions,
 } from '../services/users'
+import MessageBanner from '../components/MessageBanner'
+import { describeError } from '../lib/errors'
 
 const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2.5 text-ink placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
 const btnPrimary = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-white bg-signal-deep hover:bg-signal disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
 const btnSecondary = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-ink-2 bg-raised hover:bg-surface rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
 const btnDanger = 'font-display font-semibold text-[12px] tracking-[1px] uppercase text-scam border border-scam/30 hover:bg-scam/10 disabled:opacity-50 disabled:cursor-not-allowed rounded-[6px] px-5 py-2 transition-colors cursor-pointer'
-
-function MessageBanner({ message }) {
-  if (!message) return null
-  return (
-    <div
-      className={`text-sm rounded-[6px] p-3 ${
-        message.type === 'success'
-          ? 'bg-safe/10 border border-safe/20 text-safe'
-          : 'bg-scam/10 border border-scam/20 text-scam'
-      }`}
-    >
-      {message.text}
-    </div>
-  )
-}
 
 export default function Settings() {
   useEffect(() => { document.title = 'Settings — Skeptik' }, [])
@@ -203,7 +190,11 @@ export default function Settings() {
     try {
       const data = await getSessions()
       setSessions(data)
-    } catch { /* ignore */ }
+    } catch (err) {
+      // Was `catch { /* ignore */ }`, so a failed load left the button looking like it had done
+      // nothing. There is already a MessageBanner below for this.
+      setSessionMessage(describeError(err, 'Could not load your sessions.'))
+    }
     setSessionsLoading(false)
   }
 
@@ -482,7 +473,11 @@ export default function Settings() {
 
             <MessageBanner message={sessionMessage} />
 
-            {sessions && (
+            {sessions && sessions.length === 0 && (
+              <p className="text-[12px] text-ink-3 mt-3">No active sessions found.</p>
+            )}
+
+            {sessions && sessions.length > 0 && (
               <div className="space-y-2 mt-3">
                 {sessions.map((session) => (
                   <div

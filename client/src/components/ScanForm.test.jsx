@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import ScanForm from './ScanForm'
 
 vi.mock('../services/auth', () => ({
@@ -7,6 +7,12 @@ vi.mock('../services/auth', () => ({
 }))
 
 describe('ScanForm', () => {
+  beforeEach(() => {
+    // The scan form now persists its draft; without this, text typed in one test
+    // rehydrates into the next.
+    try { sessionStorage.clear() } catch { /* jsdom always has it */ }
+  })
+
   const defaultProps = {
     onScan: vi.fn(),
     isLoading: false,
@@ -75,5 +81,36 @@ describe('ScanForm', () => {
     expect(screen.getByText('Resend verification email')).toBeInTheDocument()
     // Scan form should not be visible
     expect(screen.queryByPlaceholderText(/Paste a job posting/)).not.toBeInTheDocument()
+  })
+  // The submit handler could never run while the button was disabled, so the over-limit message
+  // it set was unreachable and the user just got a dead button with no explanation.
+  it('explains an over-length paste without needing a submit', () => {
+    render(<ScanForm {...defaultProps} />)
+    const textarea = screen.getByPlaceholderText(/Paste a job posting|Paste the full text/)
+    fireEvent.change(textarea, { target: { value: 'x'.repeat(15001) } })
+
+    expect(screen.getByText(/1 over the 15,000 limit/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /analyze/i })).toBeDisabled()
+  })
+
+  it('shows the limit as a denominator rather than a bare count', () => {
+    render(<ScanForm {...defaultProps} />)
+    expect(screen.getByText(/0 \/ 15,000 chars/)).toBeInTheDocument()
+  })
+
+  it('states the word minimum before it can be failed', () => {
+    render(<ScanForm {...defaultProps} />)
+    expect(screen.getByText(/40 words minimum/)).toBeInTheDocument()
+  })
+
+  it('says so when the daily count could not be fetched, rather than hiding the meter', () => {
+    render(<ScanForm {...defaultProps} usageUnavailable />)
+    expect(screen.getByText(/Daily scan count unavailable/)).toBeInTheDocument()
+  })
+
+  it('restores an unsent posting that was left in session storage', () => {
+    sessionStorage.setItem('skeptik.draft', 'a posting I pasted earlier')
+    render(<ScanForm {...defaultProps} />)
+    expect(screen.getByDisplayValue('a posting I pasted earlier')).toBeInTheDocument()
   })
 })

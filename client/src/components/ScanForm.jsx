@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { resendVerification } from '../services/auth'
+import { readDraft, writeDraft } from '../utils/draft'
 
 const MAX_LENGTH = 15000
 const WARN_LENGTH = 13500
@@ -10,11 +11,15 @@ function countWords(value) {
   return value.trim().split(/\s+/).filter(Boolean).length
 }
 
-function ScanForm({ onScan, isLoading, usage, user }) {
+function ScanForm({ onScan, isLoading, usage, usageUnavailable, user }) {
   const [resending, setResending] = useState(false)
   const [resendMsg, setResendMsg] = useState('')
-  const [text, setText] = useState('')
+  const [text, setText] = useState(readDraft)
   const [validationError, setValidationError] = useState('')
+
+  // Persist the draft so it survives this form being unmounted — which Landing does as soon as a
+  // result arrives, and which an expiring session does too.
+  useEffect(() => { writeDraft(text) }, [text])
 
   if (user && !user.emailVerified) {
     const handleResend = async () => {
@@ -89,6 +94,19 @@ function ScanForm({ onScan, isLoading, usage, user }) {
 
   const isDisabled = !text.trim() || isLoading || isOverMax
 
+  // Derived, not set on submit: the submit handler cannot run while the button is disabled, so
+  // the old over-limit message was unreachable and the user just got a dead button.
+  const overMaxMessage = isOverMax
+    ? `That's ${charCount.toLocaleString()} characters — ${(charCount - MAX_LENGTH).toLocaleString()} over the ${MAX_LENGTH.toLocaleString()} limit. Trim it and try again.`
+    : ''
+
+  const wordCount = countWords(text)
+  const counterText = isOverMax || charCount > 0
+    ? `${charCount.toLocaleString()} / ${MAX_LENGTH.toLocaleString()} chars`
+    : `0 / ${MAX_LENGTH.toLocaleString()} chars · ${MIN_WORDS} words minimum`
+  // Surface the word minimum before it can be failed, not after.
+  const showWordHint = charCount > 0 && !isOverMax && wordCount < MIN_WORDS
+
   return (
     <form onSubmit={handleSubmit} className="glass-scan w-full p-5">
       <div className="relative z-10 space-y-3">
@@ -103,14 +121,17 @@ function ScanForm({ onScan, isLoading, usage, user }) {
           />
         </div>
 
-        {validationError && (
-          <p className="text-scam text-sm">{validationError}</p>
+        {(validationError || overMaxMessage) && (
+          <p className="text-scam text-sm">{validationError || overMaxMessage}</p>
         )}
 
         {/* Controls row */}
         <div className="flex items-center justify-between">
           <span className={`font-mono text-[11px] ${charCountColor}`}>
-            {charCount.toLocaleString()} chars
+            {counterText}
+            {showWordHint && (
+              <span className="text-warn"> · {wordCount} of {MIN_WORDS} words minimum</span>
+            )}
           </span>
 
           <button
@@ -133,7 +154,13 @@ function ScanForm({ onScan, isLoading, usage, user }) {
           </button>
         </div>
 
-        {/* Usage indicator */}
+        {/* Usage indicator. When the count cannot be fetched, say so rather than showing
+            nothing — an absent meter is indistinguishable from having no limit. */}
+        {usageUnavailable && !usage && (
+          <p className="text-center text-[11px] font-mono text-ink-3 pt-1">
+            Daily scan count unavailable
+          </p>
+        )}
         {usage && usage.limit != null && (
           <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono pt-1">
             <div className="w-14 h-1 bg-raised rounded-[3px] overflow-hidden">

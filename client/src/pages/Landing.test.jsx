@@ -9,6 +9,7 @@ vi.mock('../hooks/useScan', () => ({
     isLoading: false,
     error: null,
     submitScan: vi.fn(),
+    retryScan: vi.fn(),
     resetScan: vi.fn(),
   }),
 }))
@@ -36,6 +37,9 @@ function renderLanding() {
 
 describe('Landing', () => {
   beforeEach(() => {
+    // The scan form now persists its draft; without this, text typed in one test
+    // rehydrates into the next.
+    try { sessionStorage.clear() } catch { /* jsdom always has it */ }
     mockUseAuth.mockReturnValue({ user: null })
   })
 
