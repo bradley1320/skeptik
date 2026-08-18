@@ -5,6 +5,12 @@ import api, {
   onTokenRefreshed,
   onAuthFailure,
 } from '../services/api'
+import {
+  getSessionHint,
+  markSessionActive,
+  clearSessionHint,
+  SESSION_NONE,
+} from '../utils/session'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext(null)
@@ -15,10 +21,17 @@ export function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // Helper: update token in both React state and api module
-  const updateToken = useCallback((token) => {
+  // Helper: update token in both React state and api module.
+  // Also the single writer of the session hint — every path that gains or loses a token comes
+  // through here (login, Google, 2FA completion, rehydrate success and failure, logout).
+  // `recordHint: false` drops the token without recording that there is no session — for the
+  // cases where a refresh failed but did not tell us the session is gone.
+  const updateToken = useCallback((token, { recordHint = true } = {}) => {
     setAccessToken(token)
     setApiToken(token)
+    if (!recordHint) return
+    if (token) markSessionActive()
+    else clearSessionHint()
   }, [])
 
   // Register callbacks so api.js can notify us of token refresh / auth failure
@@ -26,25 +39,37 @@ export function AuthProvider({ children }) {
     onTokenRefreshed((newToken) => {
       setAccessToken(newToken)
       // Module-level _accessToken is already set by the interceptor
+      markSessionActive()
     })
-    onAuthFailure(() => {
+    onAuthFailure((status) => {
       setUser(null)
       setAccessToken(null)
       // _accessToken is already cleared by the interceptor
+      if (status === 401) clearSessionHint()
     })
   }, [])
 
   // Silent refresh on app load (rehydration)
   useEffect(() => {
     async function rehydrate() {
+      // Skip only when we have positively observed that there is no session — a failed refresh
+      // or an explicit logout. An absent hint means "we don't know" and must still try, or every
+      // already-signed-in user would be logged out the first time this ships.
+      if (getSessionHint() === SESSION_NONE) {
+        setIsLoading(false)
+        return
+      }
       try {
         const data = await authService.refreshToken()
         updateToken(data.accessToken)
         const profileRes = await api.get('/users/me')
         setUser(profileRes.data)
-      } catch {
+      } catch (err) {
         setUser(null)
-        updateToken(null)
+        // Only a 401 proves there is no session. A 429, a 5xx or a dropped connection means we
+        // could not tell — recording 'none' on those would skip the refresh on every later load
+        // and silently sign out someone who is in fact still signed in.
+        updateToken(null, { recordHint: err?.status === 401 })
       } finally {
         setIsLoading(false)
       }

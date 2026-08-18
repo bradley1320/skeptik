@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { resetPassword } from '../services/auth'
+import PasswordRules from '../components/PasswordRules'
+import { unmetPasswordRules } from '../utils/password'
 
 const inputClass = 'w-full bg-[rgba(7,9,14,0.5)] border border-edge rounded-[6px] px-3.5 py-2.5 text-ink placeholder-ink-3 outline-none transition-[border-color,box-shadow] focus:border-[rgba(59,130,246,0.4)] focus:shadow-[0_0_0_1px_rgba(59,130,246,0.1)]'
 const btnPrimary = 'w-full font-display font-semibold text-[13px] tracking-[1px] uppercase text-white bg-signal-deep hover:bg-signal disabled:bg-raised disabled:text-ink-3 disabled:cursor-not-allowed rounded-[6px] py-2.5 transition-colors cursor-pointer'
@@ -15,6 +17,7 @@ export default function ResetPassword() {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [showRuleErrors, setShowRuleErrors] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -24,16 +27,11 @@ export default function ResetPassword() {
       setError('Passwords do not match.')
       return
     }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.')
-      return
-    }
-    if (!/\d/.test(password)) {
-      setError('Password must contain at least one number.')
-      return
-    }
-    if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
-      setError('Password must contain at least one special character.')
+    // This page used to check length, number and special but not case, so `password1!` passed
+    // here and still took a 400 from the server — on a page reachable only from a one-hour token.
+    if (unmetPasswordRules(password).length > 0) {
+      setShowRuleErrors(true)
+      setError('Your password does not meet all the requirements below.')
       return
     }
 
@@ -109,7 +107,9 @@ export default function ResetPassword() {
                       onChange={(e) => setPassword(e.target.value)}
                       className={inputClass}
                       placeholder="New password"
+                      aria-describedby="password-rules"
                     />
+                    <PasswordRules id="password-rules" password={password} showErrors={showRuleErrors} />
                   </div>
                   <div>
                     <label htmlFor="confirmPassword" className="block text-[12px] font-medium text-ink-2 mb-1">Confirm Password</label>

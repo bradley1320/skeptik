@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { resendVerificationPublic } from '../services/auth'
+import PasswordRules from '../components/PasswordRules'
+import { unmetPasswordRules } from '../utils/password'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
@@ -23,6 +26,9 @@ export default function Signup() {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [registered, setRegistered] = useState(false)
+  const [showRuleErrors, setShowRuleErrors] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [resendMsg, setResendMsg] = useState('')
   const googleBtnRef = useRef(null)
   const googleCallbackRef = useRef(null)
 
@@ -75,6 +81,22 @@ export default function Signup() {
 
   if (user) return <Navigate to="/" replace />
 
+  // Declared above the `registered` branch on purpose: JSX evaluates onClick={handleResend} as the
+  // element is built, so a `const` defined further down would be in its temporal dead zone and
+  // throw the moment the confirmation card renders.
+  const handleResend = async () => {
+    setResendMsg('')
+    setResending(true)
+    try {
+      const res = await resendVerificationPublic(email)
+      setResendMsg(res?.message || 'If that email needs verifying, a new link has been sent.')
+    } catch {
+      setResendMsg('Could not send right now. Please try again shortly.')
+    } finally {
+      setResending(false)
+    }
+  }
+
   if (registered) {
     return (
       <div className="flex items-center justify-center px-6 py-16 min-h-[calc(100vh-60px)]">
@@ -85,13 +107,26 @@ export default function Signup() {
                 <span className="text-safe text-xl">&#10003;</span>
               </div>
               <h1 className="font-display text-xl font-bold text-ink mb-3">Verify your email</h1>
-              <p className="text-ink-2 text-sm mb-5">
+              <p className="text-ink-2 text-sm mb-3">
                 Verification link sent to <span className="text-ink font-medium">{email}</span>.
                 Verify before logging in.
+              </p>
+              <p className="text-ink-3 text-[12px] mb-5">
+                It arrives from <span className="text-ink-2">noreply@skeptik.app</span> within a
+                minute. If it is not there, check your spam or junk folder.
               </p>
               <Link to="/login" className={btnPrimary + ' inline-block text-center'}>
                 Go to Login
               </Link>
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resending}
+                className="mt-4 text-[13px] text-ink-2 hover:text-ink underline underline-offset-2 disabled:text-ink-3 disabled:no-underline disabled:cursor-not-allowed cursor-pointer"
+              >
+                {resending ? 'Sending...' : 'Send it again'}
+              </button>
+              {resendMsg && <p className="mt-3 text-[12px] text-ink-2">{resendMsg}</p>}
             </div>
           </div>
         </div>
@@ -104,8 +139,11 @@ export default function Signup() {
       setError('Please enter a valid email address.')
       return false
     }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.')
+    // All five server rules, checked here so a password the server would reject never becomes a
+    // request. Each rejected request used to cost an auth rate-limit attempt.
+    if (unmetPasswordRules(password).length > 0) {
+      setShowRuleErrors(true)
+      setError('Your password does not meet all the requirements below.')
       return false
     }
     if (password !== confirmPassword) {
@@ -168,8 +206,10 @@ export default function Signup() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className={inputClass}
-                  placeholder="At least 8 characters"
+                  placeholder="Create a password"
+                  aria-describedby="password-rules"
                 />
+                <PasswordRules id="password-rules" password={password} showErrors={showRuleErrors} />
               </div>
               <div>
                 <label htmlFor="confirmPassword" className="block text-[12px] font-medium text-ink-2 mb-1">Confirm Password</label>

@@ -104,6 +104,49 @@ describe('POST /api/auth/register', () => {
     expect(res.body.message).toMatch(/special character/);
   });
 
+  test('rejects password that is too short (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'new@test.com', password: 'Pw1!' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.message).toMatch(/8 characters/);
+  });
+
+  test('rejects password without a lowercase letter (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'new@test.com', password: 'PASSWORD1!' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.message).toMatch(/lowercase/);
+  });
+
+  test('rejects password without an uppercase letter (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'new@test.com', password: 'password1!' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.message).toMatch(/uppercase/);
+  });
+
+  // The client mirrors this character class in client/src/utils/password.js. A tilde is NOT in
+  // it, on either side. If this test and its twin in password.test.js ever disagree, the signup
+  // form will show every requirement met and then take a 400 — the exact bug the mirror prevents.
+  test('does not treat a tilde as a special character (400)', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'new@test.com', password: 'Password1~' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.message).toMatch(/special character/);
+  });
+
   test('rejects missing email or password (400)', async () => {
     const res1 = await request(app)
       .post('/api/auth/register')

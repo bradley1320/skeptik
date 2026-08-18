@@ -81,7 +81,7 @@ api.interceptors.response.use(
         // Retry the original failed request
         originalRequest.headers.Authorization = `Bearer ${newToken}`
         return api(originalRequest)
-      } catch {
+      } catch (refreshErr) {
         _isRefreshing = false
         _accessToken = null
 
@@ -92,8 +92,10 @@ api.interceptors.response.use(
         _refreshSubscribers.forEach(({ reject }) => reject(sessionErr))
         _refreshSubscribers = []
 
-        // Notify AuthContext to clear auth state
-        if (_onAuthFailure) _onAuthFailure()
+        // Notify AuthContext to clear auth state. The refresh's own status is passed on because
+        // only a 401 proves the session is gone — a 429 or a dropped connection means we could
+        // not tell, and AuthContext must not remember "no session" on that basis.
+        if (_onAuthFailure) _onAuthFailure(refreshErr?.response?.status)
 
         return Promise.reject(sessionErr)
       }
