@@ -62,13 +62,37 @@ app.set('prisma', prisma);
 // Trust Railway reverse proxy
 app.set('trust proxy', 1);
 
+// Which build is actually running.
+//
+// /api/health returns the same body for every deploy, so it cannot answer "did my change go
+// live?" — the only way to tell was to watch the Railway dashboard or probe an endpoint the new
+// build happened to add. Railway injects these on any GitHub-triggered deployment; locally they
+// are simply absent, which is itself informative.
+//
+// Only the short SHA is published. It identifies the build without exposing anything the commit
+// does not already say, and the deployment id is a Railway-internal handle that is useless to
+// anyone outside the account.
+const BUILD = {
+  commit: (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7) || 'unknown',
+  branch: process.env.RAILWAY_GIT_BRANCH || 'unknown',
+  // Fixed at process start: this is when the running build booted, not when the request arrived.
+  startedAt: new Date().toISOString(),
+};
+
 // Health check
 app.get('/api/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok' });
+    res.json({
+      status: 'ok',
+      commit: BUILD.commit,
+      branch: BUILD.branch,
+      startedAt: BUILD.startedAt,
+      uptimeSeconds: Math.round(process.uptime()),
+    });
   } catch {
-    res.status(503).json({ status: 'error' });
+    // Still report the build on failure — knowing *which* build is unhealthy is the useful part.
+    res.status(503).json({ status: 'error', commit: BUILD.commit });
   }
 });
 
