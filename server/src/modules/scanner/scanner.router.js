@@ -19,6 +19,6 @@ const burstLimiter = rateLimit({
   message: { error: 'TOO_MANY_REQUESTS', message: 'Too many scans at once. Wait a moment and try again.' },
 });
 
-router.post('/', authenticate, requireVerified, burstLimiter, limiter, controller.scanAnonymous);
+router.post('/', authenticate, requireVerified, burstLimiter, limiter, controller.scanText);
 
 module.exports = router;

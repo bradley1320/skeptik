@@ -8,7 +8,7 @@ const scanner = new ScannerService();
 // Must stay in sync with MAX_TEXT_LENGTH in scanner.service.js — see the ReDoS note there.
 const MAX_TEXT_LENGTH = 15000;
 
-async function scanAnonymous(req, res, next) {
+async function scanText(req, res, next) {
   try {
     const { text } = req.body;
 
@@ -307,4 +307,4 @@ async function getSharedScan(req, res, next) {
   }
 }
 
-module.exports = { scanAnonymous, getScanHistory, getScanById, getAnalytics, exportScans, shareScan, unshareScan, getSharedScan };
+module.exports = { scanText, getScanHistory, getScanById, getAnalytics, exportScans, shareScan, unshareScan, getSharedScan };

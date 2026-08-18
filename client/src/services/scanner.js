@@ -22,10 +22,6 @@ export async function getScanHistory(page = 1, limit = 10, filters = {}) {
   return { ...data, scans: Array.isArray(data.scans) ? data.scans.map(normalizeVerdict) : data.scans }
 }
 
-export async function getScanById(id) {
-  const response = await api.get(`/scans/${id}`)
-  return normalizeVerdict(response.data)
-}
 
 export async function shareScan(id) {
   const response = await api.post(`/scans/${id}/share`)

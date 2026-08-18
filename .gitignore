@@ -40,3 +40,15 @@ datasets/*.csv
 
 .vercel
 .env*.local
+
+# Local working files. Kept on disk deliberately, but they describe an older version of the
+# product or are one-off design experiments, so they must not be committed by an accidental
+# `git add -A`.
+audit.md
+SKEPTIK_PROJECT_BRIEF.md
+skeptik-*.html
+new_skeptik.png
+server/Dockerfile.ladon
+
+# Playwright MCP output
+.playwright-mcp/

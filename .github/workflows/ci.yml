@@ -28,7 +28,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Vercel builds the client on Node 24, so test it on Node 24. The server job stays on
+          # 20 to match .node-version, which is what Railway reads.
+          node-version: 24
           cache: npm
       - run: npm ci --workspace=client
       - run: npm run lint --workspace=client

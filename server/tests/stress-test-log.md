@@ -16,14 +16,21 @@
 
 ### Progression
 
-| Metric | Run 2 (Baseline) | Run 3 | Run 4 | Run 5 | Run 6 | Run 7 (Final) |
-|--------|-----------------|-------|-------|-------|-------|---------------|
-| Scam detection rate | 28.5% (243) | 20.3% (173) | 16.0% (137) | 15.8% (135) | 16.7% (143) | **13.9% (120)** |
-| False positive rate | 12.7% (2,162) | 7.2% (1,228) | 3.3% (554) | 3.0% (517) | 3.1% (519) | **3.3% (565)** |
-| Legit rated as SCAM (0-39) | 442 | 46 | 46 | 9 | 9 | **6** |
-| Legit correctly safe (80+) | 87.3% | — | 96.7% | 97.0% | 96.9% | **96.7%** |
-| Avg legit score | 89.9 | — | 94.7 | 94.9 | 94.9 | **93.2** |
-| Avg scam score | 80.6 | — | 87.7 | 87.9 | 87.5 | **83.8** |
+| Metric | Run 2 (Baseline) | Run 3 | Run 4 | Run 5 | Run 6 | Run 7 | Run 8 |
+|--------|-----------------|-------|-------|-------|-------|-------|-------|
+| Scam detection rate | 28.5% (243) | 20.3% (173) | 16.0% (137) | 15.8% (135) | 16.7% (143) | 13.9% (120) | **13.2% (112)** |
+| False positive rate | 12.7% (2,162) | 7.2% (1,228) | 3.3% (554) | 3.0% (517) | 3.1% (519) | 3.3% (565) | **1.6% (266)** |
+| Legit rated as SCAM (0-39) | 442 | 46 | 46 | 9 | 9 | 6 | **0** |
+| Legit correctly safe (80+) | 87.3% | — | 96.7% | 97.0% | 96.9% | 96.7% | **98.4%** |
+| Avg legit score | 89.9 | — | 94.7 | 94.9 | 94.9 | 93.2 | — |
+| Avg scam score | 80.6 | — | 87.7 | 87.9 | 87.5 | 83.8 | — |
+
+Run 8 is the guarded-critical-patterns change: every critical rule now requires the scam *frame*
+and not merely the vocabulary. It is the run that took legit-rated-as-scam to zero. Run 8 counts
+come from a slightly different corpus split (850 scam / 16,896 legit, with 134 held back as
+inconclusive), so its two rate columns are not exactly comparable with the earlier runs — the
+direction is what matters. `datasets/README.md` holds the current baseline; this file is the
+history of how it got there.
 
 ### Changes Made
 
@@ -95,4 +102,4 @@
 - **Crypto wallet requirement** — "must create a wallet on our platform" not flagged (caught only when combined with Telegram/WhatsApp)
 - **Borderline MLM** — some MLM postings score 60 (just above "likely_scam" threshold) when they only trigger mlm_scheme + low heuristics
 - **Template/placeholder detection** — "[Insert title]" template text not flagged
-- **6 legit listings still at score 0** — remaining critical rule edge cases (application fee, copy of passport, Western Union as company name in finance context)
+- ~~**6 legit listings still at score 0**~~ — fixed in Run 8; the guards resolved the application-fee, copy-of-passport and Western-Union-as-company-name cases, and the count is now zero

@@ -1,9 +1,5 @@
 import api from './api'
 
-export async function getProfile() {
-  const response = await api.get('/users/me')
-  return response.data
-}
 
 export async function updateProfile(data) {
   const response = await api.patch('/users/me', data)
@@ -56,11 +52,5 @@ export async function revokeSession(id) {
 
 export async function revokeAllSessions() {
   const response = await api.delete('/users/me/sessions')
-  return response.data
-}
-
-// Notifications
-export async function updateNotificationPreferences(emailNotifications) {
-  const response = await api.patch('/users/me/notifications', { emailNotifications })
   return response.data
 }

@@ -29,10 +29,6 @@ export async function logout() {
   await api.post('/auth/logout')
 }
 
-export async function getProfile() {
-  const response = await api.get('/users/me')
-  return response.data
-}
 
 export async function verifyEmail(token) {
   const response = await api.get(`/auth/verify-email?token=${encodeURIComponent(token)}`)

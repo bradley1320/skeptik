@@ -7,7 +7,6 @@
 | **Railway** | Server + Postgres | Hobby ($5/mo) | $5/mo | Watch if DB exceeds 1GB or compute spikes |
 | **Vercel** | Frontend hosting | Free | $0 | Free = 100GB bandwidth/mo. Pro is $20/mo |
 | **Squarespace** | Domain (skeptik.app) | Domain only | ~$12-20/yr | Just annual renewal |
-| **Stripe** | Payment processing | Pay-as-you-go | 2.9% + 30c/txn | No monthly fee, scales with revenue |
 | **Resend** | Verification/reset emails | Free | $0 | Free = 3,000 emails/mo, 100/day. Pro $20/mo |
 | **Sentry** | Error tracking | Free (Developer) | $0 | Free = 5,000 errors/mo. Team $26/mo |
 | **GitHub** | Code repo + CI/CD | Free | $0 | Free Actions minutes are plenty |
@@ -50,12 +49,6 @@
 - More compute/memory included
 - Priority support
 - **Worth it when**: You need better uptime/performance or are in multiple regions
-
-### Stripe (no tiers, but useful add-ons)
-- Stripe Tax ($0.50/txn) — auto-calculates sales tax
-- Stripe Billing Portal — lets customers self-manage subscriptions (you already use this)
-- Radar (fraud protection) — included free on standard pricing
-- **Worth it when**: You're doing enough volume to worry about tax compliance
 
 ### GitHub Pro — $4/mo (or free for students/OSS)
 - 3,000 CI/CD minutes (vs 2,000 free)

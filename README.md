@@ -36,7 +36,7 @@ Run both after any rule change.
 ## Tech Stack
 
 - **Frontend:** React 19 + Vite 7 + Tailwind CSS v4 — deployed on Vercel
-- **Backend:** Express 4 + Node 24 — deployed on Railway
+- **Backend:** Express 4 + Node 20 — deployed on Railway
 - **Database:** PostgreSQL via Prisma
 - **Auth:** JWT access tokens with rotating httpOnly refresh cookies
 - **Email:** Resend (verification, password reset)
@@ -46,7 +46,8 @@ Run both after any rule change.
 
 ### Prerequisites
 
-- Node.js 24 (see `.node-version`)
+- Node.js 20 (see `.node-version`), which is what Railway runs. Vercel builds the client on
+  Node 24, so CI tests each workspace on the runtime that actually builds it.
 - PostgreSQL
 
 ### Setup
@@ -65,6 +66,7 @@ Run both after any rule change.
 3. Set up environment variables:
    ```bash
    cp server/.env.example server/.env
+   cp client/.env.example client/.env
    ```
    Fill in `DATABASE_URL` and generate three **distinct** JWT secrets. `JWT_2FA_SECRET` must
    differ from `JWT_ACCESS_SECRET` — if it does not, a two-factor temp token would be usable as
@@ -95,10 +97,13 @@ npm test --workspaces    # server (jest) and client (vitest)
 ```
 skeptik/
 ├── client/          # React frontend
+│   └── .env.example # Client environment template
 ├── server/          # Express backend
-│   └── .env.example # Environment template
-├── datasets/        # Scanner regression suites
-├── docs/            # Project spec and reviews
+│   ├── .env.example # Server environment template
+│   └── prisma/SCHEMA_DRIFT.md  # Objects the live database still has and the schema does not
+├── datasets/        # Scanner regression suites and the measured baseline
+├── docs/            # Running costs
+├── launch.md        # Go-to-market plan
 └── package.json     # Monorepo workspace root
 ```
 
