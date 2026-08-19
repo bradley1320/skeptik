@@ -12,6 +12,59 @@ const VERIFY_TOKEN_EXPIRY_HOURS = 24;
 const RESET_TOKEN_EXPIRY_HOURS = 1;
 const TRUSTED_DEVICE_EXPIRY_DAYS = 30;
 
+/**
+ * A short grace period for tokens that were just rotated.
+ *
+ * Refreshing rotates the refresh token: the old row is deleted and the replacement is handed back
+ * in a Set-Cookie. That is safe only if the response actually reaches the browser — and sometimes
+ * it cannot. Double-clicking reload cancels the first navigation, so its document is torn down
+ * before the response is processed. The request still reached us and still rotated the token, but
+ * the replacement cookie is discarded. The browser is left holding a token we have deleted, and
+ * every subsequent request fails: the retry, the next page load, and every load after a browser
+ * restart, because the dead cookie outlives the session by seven days. Only logging in again
+ * cleared it.
+ *
+ * So a rotation is remembered briefly, keyed by the token it replaced, and presenting a
+ * superseded token within the window returns the same pair again instead of an error. Rotation
+ * becomes idempotent for as long as a lost response could plausibly be retried, which is all the
+ * race ever needed.
+ *
+ * This lives in memory, so it is per-process and does not survive a restart. That is a real
+ * limitation with more than one instance, and the durable form is a column on RefreshToken — but
+ * this is the whole fix on a single instance, and the worst case is the behaviour we had before.
+ *
+ * It does not weaken anything: rotation here has never detected token theft (a rejected token
+ * revokes nothing), so replaying one for a minute gives an attacker nothing they did not have.
+ */
+const ROTATION_GRACE_MS = 60 * 1000;
+const ROTATION_GRACE_MAX = 1000;
+const recentRotations = new Map();
+
+function rememberRotation(oldToken, result) {
+  // Bounded, and pruned oldest-first — Map preserves insertion order, and entries are inserted in
+  // expiry order because the window is fixed.
+  if (recentRotations.size >= ROTATION_GRACE_MAX) {
+    const oldest = recentRotations.keys().next().value;
+    recentRotations.delete(oldest);
+  }
+  recentRotations.set(oldToken, { ...result, expiresAt: Date.now() + ROTATION_GRACE_MS });
+}
+
+function replayRotation(oldToken) {
+  const entry = recentRotations.get(oldToken);
+  if (!entry) return null;
+  if (entry.expiresAt < Date.now()) {
+    recentRotations.delete(oldToken);
+    return null;
+  }
+  return { accessToken: entry.accessToken, refreshToken: entry.refreshToken };
+}
+
+// Exported for tests; nothing in the application clears this by hand.
+function _clearRotationGrace() {
+  recentRotations.clear();
+}
+
 class AuthService {
   constructor(prisma) {
     this.prisma = prisma;
@@ -271,6 +324,13 @@ class AuthService {
       where: { token: refreshToken },
     });
 
+    // The row is gone. If we rotated it moments ago, the caller is holding a token whose
+    // replacement never reached it — hand back the same replacement rather than an error.
+    if (!record) {
+      const replayed = replayRotation(refreshToken);
+      if (replayed) return replayed;
+    }
+
     if (!record || record.expiresAt < new Date()) {
       // Clean up expired record if it exists
       if (record) {
@@ -322,6 +382,8 @@ class AuthService {
     const newRefreshTokenRecord = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.refreshToken.deleteMany({ where: { id: record.id } });
       if (count === 0) {
+        // The winner is mid-flight and may not have recorded its rotation yet, so there is
+        // nothing to replay. The client retries, and by then there will be.
         const err = new Error('Invalid or expired refresh token');
         err.code = 'INVALID_TOKEN';
         err.statusCode = 401;
@@ -348,7 +410,9 @@ class AuthService {
       data: { token: newRefreshToken },
     });
 
-    return { accessToken, refreshToken: newRefreshToken };
+    const result = { accessToken, refreshToken: newRefreshToken };
+    rememberRotation(refreshToken, result);
+    return result;
   }
 
   async logout(refreshToken) {
@@ -551,3 +615,4 @@ class AuthService {
 }
 
 module.exports = AuthService;
+module.exports._clearRotationGrace = _clearRotationGrace;

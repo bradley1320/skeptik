@@ -35,6 +35,7 @@ config.jwt.accessSecret = 'test-access-secret';
 config.jwt.refreshSecret = 'test-refresh-secret';
 
 const { app } = require('../../app');
+const AuthService = require('./auth.service');
 
 function makeToken(payload = { userId: 'test-user-id', email: 'test@test.com' }) {
   return jwt.sign(payload, config.jwt.accessSecret, { expiresIn: '15m' });
@@ -50,6 +51,8 @@ beforeEach(() => {
   // here: without it the happy path destructures a count from undefined, and a test that
   // simulates losing the race would leak count:0 into every test after it.
   mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 1 });
+  // The rotation grace window is module state, so clear it or one test's rotation rescues another's.
+  AuthService._clearRotationGrace();
 });
 
 describe('POST /api/auth/register', () => {
@@ -267,6 +270,47 @@ describe('POST /api/auth/refresh', () => {
     const res = await request(app)
       .post('/api/auth/refresh')
       .set('Cookie', ['refreshToken=invalid-token']);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('INVALID_TOKEN');
+  });
+
+  // Double-clicking reload cancels the first navigation, so its response — carrying the rotated
+  // cookie — is discarded while the rotation itself already happened. The browser is left holding
+  // a token we deleted, and without a grace window every later request fails: the retry, the next
+  // load, and every load after a browser restart, because the dead cookie lives for seven days.
+  test('accepts a token whose replacement never reached the browser', async () => {
+    const token = makeRefreshToken();
+    const record = {
+      id: 'token-id-1', token, userId: 'test-user-id',
+      expiresAt: new Date(Date.now() + 86400000),
+    };
+    mockPrisma.refreshToken.findUnique.mockResolvedValue(record);
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'test-user-id', email: 'test@test.com', emailVerified: true,
+    });
+    mockPrisma.refreshToken.create.mockResolvedValue({ id: 'token-id-2' });
+    mockPrisma.refreshToken.update.mockResolvedValue({ id: 'token-id-2' });
+
+    const first = await request(app).post('/api/auth/refresh').set('Cookie', [`refreshToken=${token}`]);
+    expect(first.status).toBe(200);
+
+    // The row is gone now, exactly as it would be for a browser still holding the old cookie.
+    mockPrisma.refreshToken.findUnique.mockResolvedValue(null);
+
+    const again = await request(app).post('/api/auth/refresh').set('Cookie', [`refreshToken=${token}`]);
+    expect(again.status).toBe(200);
+    expect(again.body).toHaveProperty('accessToken');
+    // Same replacement handed back, so the browser converges on one valid token.
+    expect(again.headers['set-cookie']).toBeDefined();
+  });
+
+  test('still rejects a token that was never issued', async () => {
+    mockPrisma.refreshToken.findUnique.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', ['refreshToken=never-issued-by-us']);
 
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('INVALID_TOKEN');
