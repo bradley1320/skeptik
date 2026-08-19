@@ -26,6 +26,9 @@ export default function Signup() {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [registered, setRegistered] = useState(false)
+  // Which address the confirmation screen is about, so returning to the form and resubmitting the
+  // same one shows the confirmation again instead of a 409 telling an unverified account to log in.
+  const [registeredEmail, setRegisteredEmail] = useState('')
   const [showRuleErrors, setShowRuleErrors] = useState(false)
   const [resending, setResending] = useState(false)
   const [resendMsg, setResendMsg] = useState('')
@@ -97,6 +100,16 @@ export default function Signup() {
     }
   }
 
+  // A mistyped address is the one signup failure with no way back: the link goes somewhere that
+  // does not exist, resending sends it to the same place, and the address is now taken by an
+  // account nobody can verify or delete. Returning to the form with the address still in it makes
+  // the correction one edit rather than a dead end nobody realises they are in.
+  const handleWrongAddress = () => {
+    setRegistered(false)
+    setResendMsg('')
+    setError('')
+  }
+
   if (registered) {
     return (
       <div className="flex items-center justify-center px-6 py-16 min-h-[calc(100vh-60px)]">
@@ -107,10 +120,10 @@ export default function Signup() {
                 <span className="text-safe text-xl">&#10003;</span>
               </div>
               <h1 className="font-display text-xl font-bold text-ink mb-3">Verify your email</h1>
-              <p className="text-ink-2 text-sm mb-3">
-                Verification link sent to <span className="text-ink font-medium">{email}</span>.
-                Verify before logging in.
-              </p>
+              {/* The address gets its own line, because a typo here is invisible and unrecoverable:
+                  the link goes to an address that does not exist, and resending cannot help. */}
+              <p className="text-ink-2 text-sm mb-1">We sent a verification link to</p>
+              <p className="text-ink font-medium text-sm mb-3 break-all">{email}</p>
               <p className="text-ink-3 text-[12px] mb-5">
                 It arrives from <span className="text-ink-2">noreply@skeptik.app</span> within a
                 minute. If it is not there, check your spam or junk folder.
@@ -127,6 +140,16 @@ export default function Signup() {
                 {resending ? 'Sending...' : 'Send it again'}
               </button>
               {resendMsg && <p className="mt-3 text-[12px] text-ink-2">{resendMsg}</p>}
+              <p className="mt-5 pt-4 border-t border-edge text-[12px] text-ink-3">
+                Mistyped it?{' '}
+                <button
+                  type="button"
+                  onClick={handleWrongAddress}
+                  className="text-signal hover:text-signal-hover underline underline-offset-2 cursor-pointer"
+                >
+                  Sign up with a different address
+                </button>
+              </p>
             </div>
           </div>
         </div>
@@ -157,10 +180,17 @@ export default function Signup() {
     e.preventDefault()
     if (isLoading) return
     setError('')
+    // Came back to fix a typo and did not change anything: the account already exists and is
+    // theirs, so return them to the confirmation rather than to "account already exists".
+    if (registeredEmail && email.trim().toLowerCase() === registeredEmail.trim().toLowerCase()) {
+      setRegistered(true)
+      return
+    }
     if (!validate()) return
     setIsLoading(true)
     try {
       await register(email, password)
+      setRegisteredEmail(email)
       setRegistered(true)
     } catch (err) {
       setError(ERROR_MESSAGES[err.errorCode] || err.message || ERROR_MESSAGES.UNKNOWN_ERROR)

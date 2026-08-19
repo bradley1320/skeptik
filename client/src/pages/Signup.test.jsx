@@ -108,6 +108,43 @@ describe('Signup', () => {
       expect(resendVerificationPublic).toHaveBeenCalledWith('a@b.com')
     })
 
+    // A mistyped address is the only signup failure with no way back: the link goes nowhere real,
+    // resending sends it to the same nowhere, and the address is now held by an account that can
+    // never be verified or deleted. Without this the user waits for mail that cannot arrive.
+    it('offers a way back to correct a mistyped address', async () => {
+      await registerSuccessfully()
+
+      fireEvent.click(screen.getByRole('button', { name: /different address/i }))
+
+      // Back on the form, with the address still there so fixing it is one edit.
+      expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument()
+      expect(screen.getByLabelText('Email')).toHaveValue('a@b.com')
+    })
+
+    it('registers the corrected address', async () => {
+      await registerSuccessfully()
+      fireEvent.click(screen.getByRole('button', { name: /different address/i }))
+
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'fixed@b.com' } })
+      fireEvent.click(screen.getByRole('button', { name: /create account/i }))
+
+      await waitFor(() => expect(mockRegister).toHaveBeenCalledWith('fixed@b.com', 'Password1!'))
+      expect(await screen.findByText('fixed@b.com')).toBeInTheDocument()
+    })
+
+    // Changing nothing must not produce "account already exists — log in with your password",
+    // which is advice an unverified account cannot follow.
+    it('returns to the confirmation if the address was not actually changed', async () => {
+      await registerSuccessfully()
+      mockRegister.mockClear()
+      fireEvent.click(screen.getByRole('button', { name: /different address/i }))
+
+      fireEvent.click(screen.getByRole('button', { name: /create account/i }))
+
+      await waitFor(() => expect(screen.getByText('Verify your email')).toBeInTheDocument())
+      expect(mockRegister).not.toHaveBeenCalled()
+    })
+
     it('reports a failed resend rather than failing silently', async () => {
       resendVerificationPublic.mockRejectedValueOnce(new Error('boom'))
       await registerSuccessfully()
