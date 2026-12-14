@@ -3,6 +3,7 @@ const { success, error } = require('../../utils/responses');
 const { sanitizeText } = require('../../utils/sanitize');
 const { ScannerService } = require('./scanner.service');
 const { toPublicScan } = require('./scanner.share');
+const { resolveTimeZone, dayKey, recentDayKeys, startOfDay } = require('../../utils/localDay');
 
 const scanner = new ScannerService();
 // Must stay in sync with MAX_TEXT_LENGTH in scanner.service.js — see the ReDoS note there.
@@ -129,9 +130,9 @@ async function getAnalytics(req, res, next) {
     const prisma = req.app.get('prisma');
     const userId = req.user.userId;
 
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    thirtyDaysAgo.setHours(0, 0, 0, 0);
+    // Days are the user's, from the browser's zone: see utils/localDay.
+    const timeZone = resolveTimeZone(req.query.tz);
+    const thirtyDaysAgo = startOfDay(30, timeZone);
 
     // Use aggregation queries instead of loading all scans into memory
     const [recentScans, verdictGroups, totalScans, avgResult] = await Promise.all([
@@ -159,11 +160,11 @@ async function getAnalytics(req, res, next) {
 
     // Build scans per day
     const scansPerDay = Object.create(null);
-    for (let d = new Date(thirtyDaysAgo); d <= new Date(); d.setDate(d.getDate() + 1)) {
-      scansPerDay[d.toISOString().split('T')[0]] = 0;
+    for (const day of recentDayKeys(30, timeZone)) {
+      scansPerDay[day] = 0;
     }
     for (const scan of recentScans) {
-      const day = scan.createdAt.toISOString().split('T')[0];
+      const day = dayKey(scan.createdAt, timeZone);
       scansPerDay[day] = (scansPerDay[day] || 0) + 1;
     }
     const scansOverTime = Object.entries(scansPerDay).map(([date, count]) => ({ date, count }));
@@ -208,9 +209,10 @@ async function exportScans(req, res, next) {
       },
     });
 
+    const timeZone = resolveTimeZone(req.query.tz);
     const csvHeader = 'Date,Verdict,Trust Score,Flags\n';
     const csvRows = scans.map((scan) => {
-      const date = csvSanitize(scan.createdAt.toISOString().split('T')[0]);
+      const date = csvSanitize(dayKey(scan.createdAt, timeZone));
       const verdict = csvSanitize(scan.verdict);
       const score = scan.trustScore;
       const flagsSummary = Array.isArray(scan.flags)

@@ -238,3 +238,57 @@ describe('GET /api/scans/:id', () => {
     expect(res.body.error).toBe('NOT_FOUND');
   });
 });
+
+// The server runs in UTC but the history list shows the user's own day. 02:30 UTC on
+// 10 March is the evening of 9 March in Chicago, so that is the day the chart and CSV use.
+describe('days follow the browser time zone', () => {
+  const evening = new Date('2026-03-10T02:30:00Z');
+  const scan = { createdAt: evening, verdict: 'SAFE', trustScore: 90, flags: [] };
+  const auth = () => ({ Authorization: `Bearer ${makeToken()}` });
+
+  test('the CSV export dates a scan by the browser zone', async () => {
+    mockPrisma.scan.findMany.mockResolvedValue([scan]);
+    const res = await request(app).get('/api/scans/export').query({ tz: 'America/Chicago' }).set(auth());
+    expect(res.status).toBe(200);
+    expect(res.text.split('\n')[1]).toMatch(/^2026-03-09,SAFE,90,/);
+  });
+
+  test('an unknown zone leaves the export in UTC', async () => {
+    mockPrisma.scan.findMany.mockResolvedValue([scan]);
+    const res = await request(app).get('/api/scans/export').query({ tz: 'Not/A_Zone' }).set(auth());
+    expect(res.text.split('\n')[1]).toMatch(/^2026-03-10,/);
+  });
+
+  describe('analytics', () => {
+    // Only Date is faked: supertest needs the real timers.
+    beforeEach(() => {
+      jest.useFakeTimers({
+        now: new Date('2026-03-10T03:00:00Z'),
+        doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate', 'clearImmediate',
+          'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+      });
+      mockPrisma.scan.findMany.mockResolvedValue([scan]);
+      mockPrisma.scan.groupBy = jest.fn().mockResolvedValue([{ verdict: 'SAFE', _count: { verdict: 1 } }]);
+      mockPrisma.scan.count.mockResolvedValue(1);
+      mockPrisma.scan.aggregate = jest.fn().mockResolvedValue({ _avg: { trustScore: 90 }, _count: 1 });
+    });
+    afterEach(() => jest.useRealTimers());
+
+    test('the chart counts the scan on the browser day and covers 31 local days', async () => {
+      const res = await request(app).get('/api/scans/analytics').query({ tz: 'America/Chicago' }).set(auth());
+      expect(res.status).toBe(200);
+      const days = res.body.scansOverTime;
+      expect(days).toHaveLength(31);
+      expect(days[30]).toEqual({ date: '2026-03-09', count: 1 });
+      expect(days[0].date).toBe('2026-02-07');
+      // The window opens at Chicago's midnight, not the server's.
+      const since = mockPrisma.scan.findMany.mock.calls[0][0].where.createdAt.gte;
+      expect(since.toISOString()).toBe('2026-02-07T06:00:00.000Z');
+    });
+
+    test('without a zone the chart stays in UTC', async () => {
+      const res = await request(app).get('/api/scans/analytics').set(auth());
+      expect(res.body.scansOverTime.at(-1)).toEqual({ date: '2026-03-10', count: 1 });
+    });
+  });
+});

@@ -38,13 +38,19 @@ export async function getSharedScan(token) {
   return normalizeVerdict(response.data)
 }
 
+// The server runs in UTC. Sending the browser's zone makes the chart and the CSV count a
+// scan on the same day the history list shows it.
+function timeZone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone
+}
+
 export async function getAnalytics() {
-  const response = await api.get('/scans/analytics')
+  const response = await api.get('/scans/analytics', { params: { tz: timeZone() } })
   return response.data
 }
 
 export async function exportScans() {
-  const response = await api.get('/scans/export', { responseType: 'blob' })
+  const response = await api.get('/scans/export', { params: { tz: timeZone() }, responseType: 'blob' })
   const url = window.URL.createObjectURL(response.data)
   const a = document.createElement('a')
   a.href = url
