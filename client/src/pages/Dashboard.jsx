@@ -405,6 +405,9 @@ export default function Dashboard() {
                             cx="50%"
                             cy="50%"
                             outerRadius={64}
+                            // The white border separates slices. A lone slice has no neighbour,
+                            // so its border is just a line from the centre to the rim.
+                            stroke={verdictSlices.length > 1 ? '#fff' : 'none'}
                           >
                             {verdictSlices.map((entry) => (
                               <Cell key={entry.verdict} fill={entry.fill} />
