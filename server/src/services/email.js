@@ -3,6 +3,16 @@ const config = require('../config');
 
 const resend = config.resend.apiKey ? new Resend(config.resend.apiKey) : null;
 
+// The SDK reports a rejected send (quota, rate limit, unverified domain) in its return value and
+// never throws, so awaiting it alone treated every failure as delivered: the user was told
+// "Verification email sent" and nothing was logged. Turn a rejection into an error.
+async function deliver(message) {
+  const { error } = await resend.emails.send(message);
+  if (error) {
+    throw new Error(`Email not sent (${error.name}): ${error.message}`);
+  }
+}
+
 async function sendVerificationEmail(email, token) {
   if (!resend) {
     console.warn('RESEND_API_KEY not set — skipping verification email');
@@ -11,7 +21,7 @@ async function sendVerificationEmail(email, token) {
 
   const verifyUrl = `${config.clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
 
-  await resend.emails.send({
+  await deliver({
     from: 'Skeptik <noreply@skeptik.app>',
     to: email,
     subject: 'Skeptik — Verify your email',
@@ -32,7 +42,7 @@ async function sendPasswordResetEmail(email, token) {
 
   const resetUrl = `${config.clientUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
-  await resend.emails.send({
+  await deliver({
     from: 'Skeptik <noreply@skeptik.app>',
     to: email,
     subject: 'Skeptik — Password reset',

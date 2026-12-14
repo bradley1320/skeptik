@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 const config = require('../../config');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../../services/email');
+const { timingSafeVerifyTOTP } = require('../../utils/totp');
 
 const googleClient = config.google.clientId ? new OAuth2Client(config.google.clientId) : null;
 
@@ -201,20 +202,7 @@ class AuthService {
       throw err;
     }
 
-    const { TOTP, Secret } = require('otpauth');
-    // Generate expected token and use timing-safe comparison
-    const totp = new TOTP({
-      issuer: 'Skeptik',
-      algorithm: 'SHA1',
-      digits: 6,
-      period: 30,
-      secret: Secret.fromBase32(user.twoFactorSecret),
-    });
-    const expected = totp.generate();
-    const codeBuffer = Buffer.from(code.padEnd(expected.length));
-    const expectedBuffer = Buffer.from(expected);
-    const isValid = codeBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(codeBuffer, expectedBuffer);
-    if (!isValid) {
+    if (!timingSafeVerifyTOTP(code, user.twoFactorSecret)) {
       const err = new Error('Invalid TOTP code');
       err.code = 'INVALID_CODE';
       err.statusCode = 400;
@@ -379,7 +367,20 @@ class AuthService {
     // public endpoint, and a code the client has no reason to understand. Losing this race means
     // exactly what losing the earlier one means, so report it identically and let the client
     // retry with the token the winner just issued.
-    const newRefreshTokenRecord = await this.prisma.$transaction(async (tx) => {
+    //
+    // The new token is signed before the transaction, so its row is created with the real value.
+    // It used to be created as the literal 'placeholder' and updated afterwards: token is
+    // @unique, so two users refreshing at the same moment collided on that value (P2002, a 409
+    // that signed the loser out), and a crash between the two writes left a 'placeholder' row
+    // that failed every later rotation for every user.
+    const tokenId = crypto.randomUUID();
+    const newRefreshToken = jwt.sign(
+      { userId: user.id, tokenId },
+      config.jwt.refreshSecret,
+      { expiresIn: config.jwt.refreshExpiresIn }
+    );
+
+    await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.refreshToken.deleteMany({ where: { id: record.id } });
       if (count === 0) {
         // The winner is mid-flight and may not have recorded its rotation yet, so there is
@@ -389,25 +390,14 @@ class AuthService {
         err.statusCode = 401;
         throw err;
       }
-      const newRecord = await tx.refreshToken.create({
+      await tx.refreshToken.create({
         data: {
+          id: tokenId,
           userId: user.id,
-          token: 'placeholder',
+          token: newRefreshToken,
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         },
       });
-      return newRecord;
-    });
-
-    const newRefreshToken = jwt.sign(
-      { userId: user.id, tokenId: newRefreshTokenRecord.id },
-      config.jwt.refreshSecret,
-      { expiresIn: config.jwt.refreshExpiresIn }
-    );
-
-    await this.prisma.refreshToken.update({
-      where: { id: newRefreshTokenRecord.id },
-      data: { token: newRefreshToken },
     });
 
     const result = { accessToken, refreshToken: newRefreshToken };
@@ -513,7 +503,11 @@ class AuthService {
       data: { verifyToken, verifyTokenExp },
     });
 
-    await sendVerificationEmail(user.email, rawToken);
+    // This endpoint answers the same whether or not the account exists. An error here would
+    // answer differently for real accounts, so a failed send is logged, not returned.
+    await sendVerificationEmail(user.email, rawToken).catch((err) => {
+      console.error('Failed to send verification email:', err.message);
+    });
   }
 
   async forgotPassword(email) {
@@ -535,7 +529,10 @@ class AuthService {
       data: { resetToken, resetTokenExp },
     });
 
-    await sendPasswordResetEmail(normalizedEmail, rawToken);
+    // Same reason as resendVerificationByEmail: log a failed send rather than reveal the account.
+    await sendPasswordResetEmail(normalizedEmail, rawToken).catch((err) => {
+      console.error('Failed to send password reset email:', err.message);
+    });
   }
 
   async resetPassword(rawToken, newPassword) {

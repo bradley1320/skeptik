@@ -1,42 +1,12 @@
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
-const { TOTP, Secret } = require('otpauth');
+const { Secret } = require('otpauth');
 const QRCode = require('qrcode');
 const { sendVerificationEmail } = require('../../services/email');
+const { createTOTP, timingSafeVerifyTOTP } = require('../../utils/totp');
 
 const SALT_ROUNDS = 12;
 
-function createTOTP(secret, email) {
-  return new TOTP({
-    issuer: 'Skeptik',
-    label: email || '',
-    algorithm: 'SHA1',
-    digits: 6,
-    period: 30,
-    secret: Secret.fromBase32(secret),
-  });
-}
-
-function timingSafeVerifyTOTP(code, secret) {
-  const totp = createTOTP(secret);
-  const expected = totp.generate();
-
-  // Validate input format before comparison
-  if (typeof code !== 'string' || !/^\d+$/.test(code)) {
-    return false;
-  }
-
-  // Pad with zeros (not spaces) to expected length to avoid leaking length info
-  const normalizedCode = code.padStart(expected.length, '0');
-  const codeBuffer = Buffer.from(normalizedCode);
-  const expectedBuffer = Buffer.from(expected);
-
-  if (codeBuffer.length !== expectedBuffer.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(codeBuffer, expectedBuffer);
-}
 const PROFILE_SELECT = {
   id: true,
   email: true,
@@ -146,7 +116,7 @@ class UsersService {
     await this.prisma.user.delete({ where: { id: userId } });
   }
 
-  async changePassword(userId, currentPassword, newPassword) {
+  async changePassword(userId, currentPassword, newPassword, currentRefreshToken) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
 
     if (!user) {
@@ -178,8 +148,11 @@ class UsersService {
       data: { passwordHash },
     });
 
+    // Sign out every other session, but not this one. Deleting them all used to drop the browser
+    // that made the change too, silently, at its next token refresh, right after the page said
+    // the change had succeeded.
     await this.prisma.refreshToken.deleteMany({
-      where: { userId },
+      where: currentRefreshToken ? { userId, token: { not: currentRefreshToken } } : { userId },
     });
 
     await this.prisma.trustedDevice.deleteMany({
@@ -255,8 +228,10 @@ class UsersService {
   // --- Session Management ---
 
   async getSessions(userId, currentToken) {
+    // Expired rows are only deleted when someone presents them, so without this filter a browser
+    // that was simply closed stayed listed as an active session forever.
     const sessions = await this.prisma.refreshToken.findMany({
-      where: { userId },
+      where: { userId, expiresAt: { gt: new Date() } },
       select: { id: true, createdAt: true, expiresAt: true, token: true },
       orderBy: { createdAt: 'desc' },
     });

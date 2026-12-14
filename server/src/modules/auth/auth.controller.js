@@ -26,7 +26,7 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
       }
 
-      const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+      const emailRegex = /^[a-zA-Z0-9._%+\-']+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
       if (!emailRegex.test(email.trim())) {
         return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }
@@ -70,7 +70,7 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email and password are required', 400);
       }
 
-      const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+      const emailRegex = /^[a-zA-Z0-9._%+\-']+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
       if (!emailRegex.test(email.trim())) {
         return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }
@@ -155,7 +155,7 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email is required', 400);
       }
 
-      const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+      const emailRegex = /^[a-zA-Z0-9._%+\-']+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
       if (!emailRegex.test(email.trim())) {
         return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }
@@ -191,7 +191,7 @@ function makeController(authService) {
         return error(res, 'VALIDATION_ERROR', 'Email is required', 400);
       }
 
-      const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+      const emailRegex = /^[a-zA-Z0-9._%+\-']+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
       if (!emailRegex.test(email.trim())) {
         return error(res, 'VALIDATION_ERROR', 'Invalid email format', 400);
       }

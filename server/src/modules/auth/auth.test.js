@@ -264,6 +264,28 @@ describe('POST /api/auth/refresh', () => {
     expect(res.body).toHaveProperty('accessToken');
   });
 
+  // token is @unique. Creating every rotated row as the literal 'placeholder' made two users who
+  // refreshed at the same moment collide (P2002, a 409 that signs the loser out), and a crash
+  // before the follow-up update left a row that broke every later rotation.
+  test('creates the rotated row with its real token, in one write', async () => {
+    const refreshToken = makeRefreshToken();
+    mockPrisma.refreshToken.findUnique.mockResolvedValue({
+      id: 'token-id-1', token: refreshToken, userId: 'test-user-id',
+      expiresAt: new Date(Date.now() + 86400000),
+    });
+    mockPrisma.user.findUnique.mockResolvedValue({ id: 'test-user-id', email: 'test@test.com' });
+    mockPrisma.refreshToken.create.mockResolvedValue({});
+
+    const res = await request(app).post('/api/auth/refresh').set('Cookie', [`refreshToken=${refreshToken}`]);
+
+    expect(res.status).toBe(200);
+    const { data } = mockPrisma.refreshToken.create.mock.calls.at(-1)[0];
+    expect(data.token).not.toBe('placeholder');
+    const issued = res.headers['set-cookie'].find((c) => c.startsWith('refreshToken='));
+    expect(issued).toContain(`refreshToken=${data.token}`);
+    expect(mockPrisma.refreshToken.update).not.toHaveBeenCalled();
+  });
+
   test('rejects invalid refresh token (401)', async () => {
     mockPrisma.refreshToken.findUnique.mockResolvedValue(null);
 
@@ -684,5 +706,22 @@ describe('POST /api/auth/resend-verification-public', () => {
       .send({ email: 'not-an-email' });
 
     expect(res.status).toBe(400);
+  });
+});
+
+// RFC 5322 allows an apostrophe in the local part, and real addresses use it. The browser's
+// email field accepted it and the server answered "Invalid email format".
+describe('email format', () => {
+  test("accepts an address with an apostrophe (o'brien@example.com)", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.create.mockResolvedValue({
+      id: 'new-user-id', email: "o'brien@example.com", emailVerified: false, createdAt: new Date().toISOString(),
+    });
+
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: "o'brien@example.com", password: 'Password123!' });
+
+    expect(res.status).toBe(201);
   });
 });

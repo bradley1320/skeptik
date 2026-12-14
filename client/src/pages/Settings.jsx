@@ -104,7 +104,7 @@ export default function Settings() {
     setIsChangingPassword(true)
     try {
       await changePassword(currentPassword, newPassword)
-      setPasswordMessage({ type: 'success', text: 'Password changed successfully.' })
+      setPasswordMessage({ type: 'success', text: 'Password changed. Every other device has been signed out.' })
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')

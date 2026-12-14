@@ -1,7 +1,7 @@
 // ── Mocks must be set up before any imports ─────────────────────────────────
 const mockPrisma = {
   user: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), update: jest.fn() },
-  refreshToken: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn(), deleteMany: jest.fn() },
+  refreshToken: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), delete: jest.fn(), deleteMany: jest.fn() },
   trustedDevice: { deleteMany: jest.fn() },
   scan: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), count: jest.fn() },
   $queryRaw: jest.fn().mockResolvedValue([{ 1: 1 }]),
@@ -128,7 +128,7 @@ describe('POST /api/users/me/password', () => {
       .send({ currentPassword: 'OldPass1!', newPassword: 'NewPass1!' });
 
     expect(res.status).toBe(200);
-    expect(res.body.message).toBe('Password changed successfully.');
+    expect(res.body.message).toBe('Password changed. Every other device has been signed out.');
     expect(bcrypt.compare).toHaveBeenCalledWith('OldPass1!', '$2b$12$existinghash');
     expect(bcrypt.hash).toHaveBeenCalledWith('NewPass1!', 12);
     expect(mockPrisma.refreshToken.deleteMany).toHaveBeenCalledWith({
@@ -298,5 +298,44 @@ describe('DELETE /api/users/me', () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('UNAUTHORIZED');
+  });
+});
+
+// Expired refresh tokens are only deleted when presented, so a closed browser stayed listed as an
+// active session forever.
+describe('GET /api/users/me/sessions', () => {
+  test('lists only sessions that have not expired', async () => {
+    mockPrisma.refreshToken.findMany.mockResolvedValue([]);
+
+    const res = await request(app).get('/api/users/me/sessions').set('Authorization', `Bearer ${makeToken()}`);
+
+    expect(res.status).toBe(200);
+    const { where } = mockPrisma.refreshToken.findMany.mock.calls[0][0];
+    expect(where.userId).toBe('test-user-id');
+    expect(where.expiresAt.gt).toBeInstanceOf(Date);
+  });
+});
+
+// Changing the password deleted every refresh token, including the one in this browser, so the
+// person who made the change was signed out silently at the next refresh, right after the page
+// said it had succeeded. Every other session goes; this one stays.
+describe('POST /api/users/me/password keeps the current session', () => {
+  test('signs out every session except the one making the change', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ id: 'test-user-id', passwordHash: '$2b$12$existinghash' });
+    bcrypt.compare.mockResolvedValue(true);
+    mockPrisma.user.update.mockResolvedValue({});
+    mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 2 });
+    mockPrisma.trustedDevice.deleteMany.mockResolvedValue({ count: 0 });
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${makeToken()}`)
+      .set('Cookie', ['refreshToken=this-browsers-token'])
+      .send({ currentPassword: 'OldPass1!', newPassword: 'NewPass1!' });
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.refreshToken.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'test-user-id', token: { not: 'this-browsers-token' } },
+    });
   });
 });

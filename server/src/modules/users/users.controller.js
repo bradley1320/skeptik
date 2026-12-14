@@ -61,7 +61,7 @@ async function updateProfile(req, res, next) {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+    const emailRegex = /^[a-zA-Z0-9._%+\-']+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
     if (!emailRegex.test(normalizedEmail)) {
       return error(res, 'VALIDATION_ERROR', 'Invalid email format');
     }
@@ -129,9 +129,9 @@ async function changePassword(req, res, next) {
     }
 
     const service = getService(req.app.get('prisma'));
-    await service.changePassword(req.user.userId, currentPassword, newPassword);
+    await service.changePassword(req.user.userId, currentPassword, newPassword, req.cookies?.refreshToken);
 
-    return success(res, { message: 'Password changed successfully.' });
+    return success(res, { message: 'Password changed. Every other device has been signed out.' });
   } catch (err) {
     if (err.code === 'NOT_FOUND' || err.code === 'INCORRECT_PASSWORD') {
       return error(res, err.code, err.message, err.statusCode);
