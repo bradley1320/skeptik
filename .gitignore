@@ -52,3 +52,6 @@ server/Dockerfile.ladon
 
 # Playwright MCP output
 .playwright-mcp/
+
+# Internal go-to-market notes, kept locally
+launch.md

@@ -1,6 +1,12 @@
 # Skeptik
 
-Paste a job posting, get a trust score with itemized red flags.
+Paste a job posting, get a trust score with itemized red flags. Live at
+[www.skeptik.app](https://www.skeptik.app).
+
+![A scan result: a trust score of 45, High Risk, with four flags and the sentence behind each](docs/scan-result.png)
+
+*The posting is one of the made-up scam examples in `datasets/modern-scams-2025.json`, scored by
+the scanner in this repo.*
 
 ## What it actually does
 
@@ -13,7 +19,7 @@ analysis is transparent, auditable, costs nothing to run, and returns instantly.
 the limits are real and worth stating plainly:
 
 - Measured against the EMSCAD corpus (17,880 postings), it detects **~13%** of known scams at a
-  **1.6%** false positive rate.
+  **1.5%** false positive rate.
 - Against 30 hand-written 2025-era scams following current FTC-reported patterns, it catches **80%**.
 - The gap is impersonation. Roughly 80% of scams in the corpus are copied or lightly edited
   legitimate postings, where nothing in the text is anomalous. No regex can catch those.
@@ -102,8 +108,7 @@ skeptik/
 │   ├── .env.example # Server environment template
 │   └── prisma/SCHEMA_DRIFT.md  # Objects the live database still has and the schema does not
 ├── datasets/        # Scanner regression suites and the measured baseline
-├── docs/            # Running costs
-├── launch.md        # Go-to-market plan
+├── docs/            # Running costs and the screenshot above
 └── package.json     # Monorepo workspace root
 ```
 
