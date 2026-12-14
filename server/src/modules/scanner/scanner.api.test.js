@@ -97,6 +97,62 @@ describe('POST /api/scan (authenticated)', () => {
     expect(res.body).toHaveProperty('verdict');
     expect(res.body).toHaveProperty('flags');
   });
+
+  // The text used to go through an HTML sanitizer, which deleted anything in angle brackets.
+  // A scam's From: line lost the very address the scanner looks for.
+  test('keeps an address written in angle brackets, and flags it', async () => {
+    mockPrisma.scan.create.mockResolvedValue({ id: 'scan-1' });
+    const text =
+      'From: Hiring Team <amazon.hiring.dept@gmail.com>\n' +
+      'Customer Service Representative, remote. You have been selected for an online interview. ' +
+      'Starting pay is $28 per hour with full benefits. Reply to confirm your interest.';
+
+    const res = await request(app)
+      .post('/api/scan')
+      .set('Authorization', `Bearer ${makeToken()}`)
+      .send({ text });
+
+    expect(res.status).toBe(200);
+    expect(res.body.flags.map((f) => f.rule)).toContain('generic_email');
+    const stored = mockPrisma.scan.create.mock.calls[0][0].data.inputText;
+    expect(stored).toContain('<amazon.hiring.dept@gmail.com>');
+  });
+
+  // The length check runs on the raw text. The old sanitizer then HTML-escaped it, so a quoted
+  // email thread just under the limit came out over it and the scanner threw: a 500.
+  test('scans a quoted email thread just under the limit', async () => {
+    mockPrisma.scan.create.mockResolvedValue({ id: 'scan-1' });
+    const line = '> Please confirm you can start Monday & send the signed offer back. <ok>\n';
+    let text = 'From: Recruiter <jobs@example.com>\nSoftware engineer role at Example Corp.\n';
+    while (text.length + line.length <= 14990) text += line;
+
+    const res = await request(app)
+      .post('/api/scan')
+      .set('Authorization', `Bearer ${makeToken()}`)
+      .send({ text });
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.scan.create.mock.calls[0][0].data.inputText).toBe(text);
+  });
+
+  // Postgres cannot store NUL in a text column, so it has to go before the write.
+  test('drops characters the database cannot store', async () => {
+    mockPrisma.scan.create.mockResolvedValue({ id: 'scan-1' });
+    const text =
+      'From: Hiring Team <amazon.hiring.dept@gmail.com>\u0000\n' +
+      'Customer Service Representative, remote. You have been selected for an online interview. ' +
+      'Starting pay is $28 per hour with full benefits. Reply to confirm your interest. \uD83D';
+
+    const res = await request(app)
+      .post('/api/scan')
+      .set('Authorization', `Bearer ${makeToken()}`)
+      .send({ text });
+
+    expect(res.status).toBe(200);
+    const stored = mockPrisma.scan.create.mock.calls[0][0].data.inputText;
+    expect(stored).not.toMatch(/\u0000|\uD83D/);
+    expect(stored).toContain('Reply to confirm your interest.');
+  });
 });
 
 describe('GET /api/scans', () => {

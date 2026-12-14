@@ -28,13 +28,13 @@ it inflates detection because the generator reused obvious scam phrasing.
 
 ## Current measured baseline
 
-As of the guarded-critical-patterns change:
+As of the employer-pays and third-party-account guards (December 2026):
 
 ```
 Scam detection rate:        13.2% (112/850)
-False positive rate:         1.6% (266/16,896)
+False positive rate:         1.5% (252/16,896)
 Legit rated as SCAM (0-39):  0
-Legit correctly safe (80+): 98.4%
+Legit correctly safe (80+): 98.5%
 Inconclusive (not judged):   118 legit, 16 scam
 Modern 2025 scams:          24/30 (80.0%)
 ```

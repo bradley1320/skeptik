@@ -784,6 +784,10 @@ describe('Heuristics Engine', () => {
       ['registration fee collected as a duty', 'Registrar Assistant at Lakeside College. Cleveland, OH, onsite. Full-time, $21 per hour plus benefits and tuition remission. You will support the registrar office during enrollment, collect the student registration fee at the counter, issue receipts, answer questions about the processing fee schedule, and maintain records in Banner. Requirements: bachelor degree preferred and one year of administrative experience. Apply at lakeside.edu/jobs.'],
       ['HR role that collects identifiers from new hires', 'Human Resources Onboarding Specialist at Meridian Health Group. Cincinnati, OH, hybrid. Full-time, $58,000 per year plus benefits. You will guide new hires through onboarding, verify I-9 employment eligibility documents, collect payroll setup information including date of birth and bank account details for direct deposit, and maintain personnel records in Workday. Requirements: two years of HR experience and strong attention to confidentiality. Apply at meridianhealth.org/careers.'],
       ['passport copy in an application packet', 'Corporate Language Trainer. We will also require: a cover letter which outlines your language teaching philosophy, a copy of transcripts, a copy of passport, and telephone and e-mail contact for two references, one professional and one academic. Teaching experience in a corporate setting is preferred and a recognised teaching qualification is required for this role.'],
+      ['opening bank accounts for customers', 'Bank Teller at Riverside Savings Bank. Columbus, OH, onsite. $18 to $21 per hour plus benefits. You will process deposits and withdrawals, provide information on checking and savings products and help customers open a bank account, and balance your drawer at close. Requirements: high school diploma and one year of cash handling experience. Apply at riversidesavings.com/careers.'],
+      ['new hires giving payroll their bank details', 'Payroll Specialist at Kestrel Manufacturing. Akron, OH, hybrid. $55,000 to $62,000 per year plus benefits. You will run biweekly payroll in ADP, ensure new hires submit their bank account details for direct deposit before their first pay date, and reconcile tax filings each quarter. Requirements: three years of payroll experience. Apply at kestrelmfg.com/careers.'],
+      ['the employer paying for training', 'Insurance Sales Agent at Midland Mutual. Columbus, OH, onsite. Base salary of $42,000 plus commission and benefits. We pay for training and licensing, so no prior insurance background is required. You will meet clients, review coverage needs and write policies. Requirements: high school diploma and strong communication skills. Apply at midlandmutual.com/careers.'],
+      ['the employer investing in training', 'Software Engineer at Contoso Analytics. Remote, US. $120,000 to $145,000 per year plus equity and benefits. Contoso builds forecasting software for regional utilities. We invest over $3,000 per engineer each year in training, conferences and certifications. Requirements: three years of Python and SQL. Apply at contoso-analytics.com/careers.'],
     ];
 
     test.each(LEGIT_WITH_TRIGGER_WORDS)('does not condemn a real posting for %s', (_label, text) => {
@@ -798,6 +802,9 @@ describe('Heuristics Engine', () => {
       ['applicant is the one paying a fee', 'Immediate hiring, work from home, no experience needed and we will train you fully. To secure your position you must pay a one-time activation fee of $250 before your start date. This fee is non-refundable and covers onboarding materials. Send payment via Western Union today and reply to confirm your slot.'],
       ['fake cheque with funds returned', 'Work from home data entry position with excellent pay and flexible hours. We will send you a check for $3,850 to cover your home office setup costs. Deposit the check into your personal account, purchase the required equipment from our approved vendor list, and wire the remaining funds back to our finance department within 24 hours.'],
       ['identity harvesting behind onboarding language', 'Small business is looking to hire a part-time Remote Bookkeeper. You will manage accounts payable/receivable, reconcile bank statements, and prepare monthly reports using QuickBooks. Pay: $25/hour. To process your employment paperwork and set up direct deposit, we will need you to complete our onboarding form which includes your full legal name, date of birth, Social Security number, bank routing and account numbers, and a copy of your driver license. Please email the completed form to hr@smallbizaccounting-jobs.com.'],
+      ['asks for the reader\'s own bank details', 'Remote customer service assistant, flexible hours, $30 per hour. You have been selected after reviewing your profile. Please provide your bank account details so we can set up your payroll before your first shift, and reply to this message today to confirm.'],
+      ['makes the applicant pay for training', 'Remote data entry clerk, no experience needed, $35 per hour. We require that you pay for training before starting, and the cost will be reimbursed with your first paycheck. Reply today to reserve your seat in the next training group.'],
+      ['makes the applicant buy in', 'Work from home product tester, earn $900 a week from your kitchen table. You will need to invest $200 in a starter kit to begin, and the kit ships the same day. Message our coordinator to get started this week.'],
     ];
 
     test.each(SCAMS)('still catches a scam that %s', (_label, text) => {
@@ -817,3 +824,54 @@ describe('Heuristics Engine', () => {
 
 });
 
+
+// Evidence quotes are cut at fixed offsets. A cut inside an emoji leaves half a surrogate pair,
+// which Prisma will not store, so an emoji-formatted scam (a common style) returned a 500 on
+// every try instead of a result.
+describe('evidence around emoji', () => {
+  const LONE_HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+  test.each([0, 1, 2, 3])('never quotes half an emoji (shift %i)', (shift) => {
+    const text =
+      '💰🔥💰🔥 '.repeat(8) + 'x'.repeat(shift) +
+      ' We are conducting initial screening via WhatsApp. Please message our HR coordinator ' +
+      'at +1 555 0100 today. Earn $500 per day from home, no experience needed! 🔥💰🔥💰';
+
+    const { flags } = new ScannerService().analyzeText(text);
+
+    expect(flags.some((f) => f.rule === 'messaging_app_redirect')).toBe(true);
+    for (const f of flags) {
+      expect(LONE_HALF.test(f.evidence)).toBe(false);
+      expect(LONE_HALF.test(f.description)).toBe(false);
+    }
+  });
+});
+
+// Ordinary words that some rules mistook for scam signals on real postings.
+describe('ordinary wording is not a scam signal', () => {
+  const scanner = new ScannerService();
+  const rulesFor = (text) => scanner.analyzeText(text).flags.map((f) => f.rule);
+
+  test('"signal processing" is not the Signal app', () => {
+    const text = 'Radar Software Engineer at Northwind Systems. Join our radar team designing signal processing algorithms for weather radar. Requirements: MATLAB and C++, three years of experience. $130,000 per year.';
+    expect(rulesFor(text)).not.toContain('messaging_app_redirect');
+    expect(rulesFor('Remote assistant, $30 per hour. Contact the hiring manager via Signal today to schedule onboarding.'))
+      .toContain('messaging_app_redirect');
+  });
+
+  test('"if you are selected for an interview" is not a no-interview claim', () => {
+    const text = 'Clinic Coordinator at Mercy General. Requirements: two years of scheduling experience. If you are selected for an interview, a member of our talent team will contact you by email.';
+    expect(rulesFor(text)).not.toContain('no_interview');
+    expect(rulesFor('Congratulations, you have been selected for the data entry role. Training starts Monday from home.'))
+      .toContain('no_interview');
+  });
+
+  // The company patterns carried /i, so [A-Z] matched lowercase and "our team at Acme" was
+  // taken for the company name and compared against careers@acmecorp.com.
+  test('reads the company name, not the words before it', () => {
+    const text = 'Join our team at Acme Corp and help retailers manage inventory. Requirements: three years of SQL. Questions? Email our recruiter at careers@acmecorp.com.';
+    expect(rulesFor(text)).not.toContain('contact_mismatch');
+    expect(rulesFor('Join Northwind Traders Inc as a remote analyst. Questions? Email hr@contoso-jobs.com about the role.'))
+      .toContain('contact_mismatch');
+  });
+});

@@ -5,6 +5,7 @@
 
 const { rules } = require('./scanner.rules');
 const { heuristics } = require('./scanner.heuristics');
+const { stripLoneSurrogates } = require('../../utils/sanitize');
 
 const SEVERITY_DEDUCTIONS = {
   low: 5,
@@ -16,6 +17,15 @@ const SEVERITY_DEDUCTIONS = {
 // synchronous, so a large adversarial paste blocks the event loop for the whole process.
 // No real job posting comes close to this.
 const MAX_TEXT_LENGTH = 15000;
+
+// Rules quote the posting by slicing it at fixed offsets, and a slice can land inside an emoji,
+// leaving half of a UTF-16 surrogate pair. Prisma refuses to store that ("unexpected end of hex
+// escape"), so an emoji-formatted posting, a common scam style, used to return a 500 on every
+// try. Drop any half-character here so no rule has to remember to.
+function withWholeCharacters(flag) {
+  const clean = (s) => (typeof s === 'string' ? stripLoneSurrogates(s) : s);
+  return { ...flag, description: clean(flag.description), evidence: clean(flag.evidence) };
+}
 
 // Below this, there is not enough text to say anything meaningful about a posting.
 const MIN_WORD_COUNT = 40;
@@ -57,7 +67,7 @@ class ScannerService {
     for (const check of allChecks) {
       const result = check.check(text);
       if (result) {
-        flags.push(result);
+        flags.push(withWholeCharacters(result));
       }
     }
 

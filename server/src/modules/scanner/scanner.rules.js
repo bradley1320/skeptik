@@ -35,6 +35,16 @@ const BENIGN_MONEY_CONTEXT = /\b(?:teller|cashier|bookkeep|account(?:s|ing)\s+(?
 // posting says "you will" — so this needs the applicant tied to a paying/sending verb.
 const APPLICANT_PAYS = /\b(?:you|your|applicants?|candidates?|employees?|new\s+hires?)\s+(?:\w+\s+){0,4}?(?:pay|pays|paying|send|sends|sending|submit|submits|remit|cover|covers|purchase|purchases|responsible\s+for)\b|\b(?:must|required\s+to|need\s+to|have\s+to|asked\s+to|obligated\s+to)\s+(?:\w+\s+){0,3}?(?:pay|send|submit|remit|purchase|cover|wire)\b|\bnon[- ]?refundable\b/i;
 
+// The employer is the one paying: "We pay for training and licensing", "We invest over $3,000
+// per engineer each year in training". Each of those sentences alone scored a real posting
+// 0 / Critical Risk. Used as a lookbehind, so it only covers the employer as the verb's own
+// subject; "we require that you pay for training" still fires.
+const EMPLOYER_AS_PAYER = String.raw`(?<!\b(?:we|we'll|company|employer)(?:\s+(?:will|also|fully|gladly|happily|even|can|do|would))*\s+)`;
+
+// The bank account belongs to someone else: "help customers open a bank account", "ensure new
+// hires submit their bank account details". Scams ask for the reader's own.
+const OTHER_PEOPLES_ACCOUNT = String.raw`\b(?:their|his|her|customers?|clients?|members?|employees|new\s+hires|patients?|borrowers?|account\s+holders?)\b`;
+
 // Collecting or processing a fee on the employer's behalf is a duty, not a demand.
 const FEE_AS_DUTY = /\b(?:collect|collects|collecting|receive|receives|receiving|handle|handles|handling|issue|issues|issuing|refund|refunds|waive|waived|post|posts|record|records|reconcile|answer\s+questions)\b/i;
 
@@ -169,7 +179,10 @@ const rules = [
         // SSN only when explicitly requesting it (not in "background check" context)
         /\b(?:send|provide|submit|share|give|need|require)\b[^.]{0,80}\b(?:ssn|social\s+security\s+number)\b/i,
         /\b(?:ssn|social\s+security\s+number)\b[^.]{0,80}\b(?:send|provide|submit|share|give)\b/i,
-        /\b(?:send|provide|submit|share|give|need)\b[^.]{0,80}\bbank\s+(?:account|details|routing)\b/i,
+        new RegExp(
+          String.raw`\b(?:send|provide|submit|share|give|need)\b(?:(?!${OTHER_PEOPLES_ACCOUNT})[^.]){0,80}\bbank\s+(?:account|details|routing)\b`,
+          'i'
+        ),
         /\b(?:send|provide|submit|share|give|need)\b[^.]{0,80}\bcredit\s+card\s+(?:number|info|information|details)\b/i,
         /\b(?:send|provide|submit|share|give)\b[^.]{0,80}\brouting\s+number\b/i,
         // Bare identity vocabulary. A real posting saying "applicants will be asked for their
@@ -251,7 +264,7 @@ const rules = [
     severity: 'critical',
     check(text) {
       const patterns = [
-        /\bpay\s+(?:for\s+)?(?:training|materials)\b/i,
+        new RegExp(String.raw`${EMPLOYER_AS_PAYER}\bpay\s+(?:for\s+)?(?:training|materials)\b`, 'i'),
         /\bbuy\s+(?:equipment|supplies|materials|starter\s+kit)\b/i,
         // Fee vocabulary alone also describes duties ("process customer registration fees"),
         // so require the applicant to be the one paying.
@@ -283,7 +296,10 @@ const rules = [
         /\bunlock\b[^.]{0,80}\$\s*\d+/i,
         /\$\s*\d+[^.]{0,80}\bunlock\b/i,
         // Invest + dollar amount in hiring/job context (not general business investment)
-        /\b(?:invest|purchase)\b[^.]{0,40}\$\s*\d+[^.]{0,40}\b(?:background|start|begin|training|kit|fee)\b/i,
+        new RegExp(
+          String.raw`${EMPLOYER_AS_PAYER}\b(?:invest|purchase)\b[^.]{0,40}\$\s*\d+[^.]{0,40}\b(?:background|start|begin|training|kit|fee)\b`,
+          'i'
+        ),
       ];
       const match = matchGuarded(text, patterns);
       if (match) {
@@ -345,15 +361,18 @@ const rules = [
     id: 'messaging_app_redirect',
     severity: 'high',
     check(text) {
+      // "signal" is also ordinary engineering vocabulary: "Join our radar team designing signal
+      // processing algorithms" was flagged high as a Signal redirect. The app never comes
+      // before these nouns, so the word stands down when one follows it.
+      const SIGNAL_APP = String.raw`signal\b(?![\s-]+(?:processing|processors?|integrity|chains?|analysis|analytics|intelligence|flow|paths?|strength|quality|detection|conditioning|generat\w*|engineer\w*|levels?|to[\s-]noise|boost\w*))`;
+      const APP = String.raw`(?:telegram|whatsapp|whats\s*app|${SIGNAL_APP})`;
       const patterns = [
-        /\b(?:contact|add|message|reach|text|chat\s+with|join)\b[^.]{0,60}\b(?:telegram|whatsapp|whats\s*app|signal)\b/i,
-        /\b(?:telegram|whatsapp|whats\s*app|signal)\b[^.]{0,60}\b(?:contact|add|message|reach|text)\b/i,
+        new RegExp(String.raw`\b(?:contact|add|message|reach|text|chat\s+with|join)\b[^.]{0,60}\b${APP}\b`, 'i'),
+        new RegExp(String.raw`\b${APP}\b[^.]{0,60}\b(?:contact|add|message|reach|text)\b`, 'i'),
         /\b(?:telegram|whatsapp|whats\s*app)\s*(?:@|:)\s*\S+/i,
-        /(?:@\w+)\s*(?:on\s+)?(?:telegram|whatsapp|whats\s*app|signal)\b/i,
-        /\bon\s+(?:telegram|whatsapp|whats\s*app|signal)\b/i,
-        /\bvia\s+(?:telegram|whatsapp|whats\s*app|signal)\b/i,
-        /\b(?:contact|add|message|reach|text|chat\s+with|join)\b[^.]{0,60}\b(?:signal)\b/i,
-        /\b(?:signal)\b[^.]{0,60}\b(?:contact|add|message|reach|text)\b/i,
+        new RegExp(String.raw`(?:@\w+)\s*(?:on\s+)?${APP}\b`, 'i'),
+        new RegExp(String.raw`\bon\s+${APP}\b`, 'i'),
+        new RegExp(String.raw`\bvia\s+${APP}\b`, 'i'),
         // SMS recruitment patterns: "text yes", "reply interested"
         /\btext\s+(?:yes|interested|me|us|now|start|apply)\b/i,
         /\breply\s+(?:yes|interested|now|start)\b/i,
@@ -559,7 +578,9 @@ const rules = [
         /\bstart\s+right\s+away\b/i,
         /\bno\s+interview\s+(?:required|needed|necessary)\b/i,
         /\binstant(?:ly)?\s+hired?\b/i,
-        /\byou\s+(?:have\s+been|'ve\s+been|are)\s+(?:selected|chosen|hired)\b/i,
+        // Not after a conditional: "If you are selected for an interview, we will email you"
+        // is how real postings describe their process, not a claim the reader was picked.
+        /(?<!\b(?:if|once|when|whether|should|after|until|unless)\s+)\byou\s+(?:have\s+been|'ve\s+been|are)\s+(?:selected|chosen|hired)\b/i,
       ];
       for (const pattern of patterns) {
         const match = text.match(pattern);
@@ -899,33 +920,35 @@ const rules = [
       const genericProviders = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com'];
       if (genericProviders.includes(emailDomain)) return null;
 
-      // Extract company names mentioned in the text
+      // A company name is a run of capitalised words. These patterns used to carry the /i flag,
+      // which makes [A-Z] match lowercase too, so "Join our team at Acme Corp" read the company
+      // as "our team at Acme" and flagged careers@acmecorp.com as a mismatch.
+      const NAME = String.raw`([A-Z][\w&'-]*(?:\s+(?:&\s+)?[A-Z][\w&'-]*){0,3})`;
       const companyPatterns = [
-        /(?:company|employer|organization|firm)\s*:\s*([A-Z][\w\s&]+?)(?:\s*[,.\n])/i,
-        /(?:at|for|with|join)\s+([A-Z][\w\s&]{2,30}?)\s+(?:inc\b|llc|ltd|corp|co\b|group|global|international)/i,
-        /([A-Z][\w\s&]{2,30}?)\s+(?:inc\b|llc|ltd|corp|co\b)\.?(?:\s|,|\.|\n|$)/i,
+        new RegExp(String.raw`\b(?:[Cc]ompany|[Ee]mployer|[Oo]rganization|[Ff]irm)\s*:\s*${NAME}(?=\s*[,.\n])`),
+        new RegExp(String.raw`\b(?:[Aa]t|[Ff]or|[Ww]ith|[Jj]oin)\s+${NAME}\s+(?:Inc|INC|LLC|Ltd|LTD|Corp|CORP|Co|Group|Global|International)\b`),
+        new RegExp(String.raw`\b${NAME}\s+(?:Inc|INC|LLC|Ltd|LTD|Corp|CORP|Co)\b\.?(?=\s|,|\.|$)`),
       ];
 
-      for (const pattern of companyPatterns) {
-        const companyMatch = text.match(pattern);
-        if (companyMatch) {
-          const companyName = companyMatch[1].trim().toLowerCase().replace(/\s+/g, '');
-          const emailDomainBase = emailDomain.split('.')[0].toLowerCase();
+      // Judge the first name found, most specific pattern first. Falling through to a looser
+      // pattern after a match let it pick up a different, wrong name and flag that instead.
+      const companyMatch = companyPatterns.map((p) => text.match(p)).find(Boolean);
+      if (!companyMatch) return null;
 
-          if (
-            companyName.length > 2 &&
-            emailDomainBase.length > 2 &&
-            !emailDomainBase.includes(companyName) &&
-            !companyName.includes(emailDomainBase)
-          ) {
-            return {
-              rule: this.id,
-              severity: this.severity,
-              description: `Contact email domain (${emailDomain}) doesn't match the company mentioned (${companyMatch[1].trim()})`,
-              evidence: `Company: "${companyMatch[1].trim()}", Email: "${emailMatch[0]}"`,
-            };
-          }
-        }
+      const companyName = companyMatch[1].trim().toLowerCase().replace(/\s+/g, '');
+      const emailDomainBase = emailDomain.split('.')[0].toLowerCase();
+      if (
+        companyName.length > 2 &&
+        emailDomainBase.length > 2 &&
+        !emailDomainBase.includes(companyName) &&
+        !companyName.includes(emailDomainBase)
+      ) {
+        return {
+          rule: this.id,
+          severity: this.severity,
+          description: `Contact email domain (${emailDomain}) doesn't match the company mentioned (${companyMatch[1].trim()})`,
+          evidence: `Company: "${companyMatch[1].trim()}", Email: "${emailMatch[0]}"`,
+        };
       }
 
       return null;
