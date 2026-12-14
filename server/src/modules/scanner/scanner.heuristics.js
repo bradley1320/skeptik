@@ -5,6 +5,8 @@
  * Each heuristic has the same shape as a rule: { id, severity, check(text) } → flag object | null.
  */
 
+const { EMAIL_WITH_DOMAIN } = require('./scanner.rules');
+
 const US_STATE_ABBRS = [
   'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA',
   'HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
@@ -44,7 +46,7 @@ const heuristics = [
       if (/\.(?:com|org|io|net|edu|gov|co\.uk|app|dev)\b/i.test(text)) return null;
 
       // Email with non-generic domain
-      const emailMatch = text.match(/[\w.+-]+@([\w.-]+\.\w+)/i);
+      const emailMatch = text.match(EMAIL_WITH_DOMAIN);
       if (emailMatch) {
         const domain = emailMatch[1].toLowerCase();
         const generic = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com'];
@@ -154,7 +156,8 @@ const heuristics = [
       if (statePattern.test(text)) return null;
 
       // Common location patterns: "City, ST" or full state names
-      if (/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*[A-Z]{2}\b/.test(text)) return null;
+      // Starts only at the first of a run of capitalised words (see EMAIL_LOCAL in scanner.rules).
+      if (/\b(?<!\b[A-Z][a-z]+\s+)[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*[A-Z]{2}\b/.test(text)) return null;
 
       // Country names
       if (/\b(?:United States|USA|Canada|United Kingdom|UK|Australia)\b/i.test(text)) return null;
@@ -177,8 +180,10 @@ const heuristics = [
     severity: 'low',
     check(text) {
       // Bullet points or numbered lists
-      if (/^\s*[-•]\s+\S/m.test(text)) return null;
-      if (/^\s*\d+\.\s+\S/m.test(text)) return null;
+      // The indent may not cross a line break: with \s, a run of blank lines was re-scanned
+      // from every line start. Any bullet \s* found across lines also starts its own line.
+      if (/^[^\S\r\n\u2028\u2029]*[-•]\s+\S/m.test(text)) return null;
+      if (/^[^\S\r\n\u2028\u2029]*\d+\.\s+\S/m.test(text)) return null;
 
       // Qualification markers
       const qualPatterns = [

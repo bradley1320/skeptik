@@ -875,3 +875,28 @@ describe('ordinary wording is not a scam signal', () => {
       .toContain('contact_mismatch');
   });
 });
+
+// analyzeText is synchronous, so a slow scan stalls every request on the server. Each of these
+// shapes made one pattern re-scan a long run from every position: 0.15 to 2.4 s per scan before
+// the fix, under 20 ms after. The bound leaves room for a slow CI machine.
+describe('a crafted paste cannot stall the server', () => {
+  const scanner = new ScannerService();
+  const MAX = 15000;
+  const fill = (s) => s.repeat(Math.ceil(MAX / s.length));
+  const hostile = {
+    'an email-like run with no @': fill('www.a'),
+    'a run of digits': fill('1'),
+    'number ranges with no dollar sign': fill('1-'),
+    'blank lines': 'Hiring now' + fill('\n'),
+    'capitalised words with no state': fill('Aa '),
+    'a dollar amount, then spaces': '$100' + fill(' '),
+    'a dollar range, then digits': '$100 -' + fill('1'),
+  };
+
+  test.each(Object.entries(hostile))('%s', (_, raw) => {
+    const text = ('Hiring now please apply ' + raw).slice(0, MAX);
+    const started = performance.now();
+    scanner.analyzeText(text);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+});

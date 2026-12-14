@@ -48,6 +48,18 @@ const OTHER_PEOPLES_ACCOUNT = String.raw`\b(?:their|his|her|customers?|clients?|
 // Collecting or processing a fee on the employer's behalf is a duty, not a demand.
 const FEE_AS_DUTY = /\b(?:collect|collects|collecting|receive|receives|receiving|handle|handles|handling|issue|issues|issuing|refund|refunds|waive|waived|post|posts|record|records|reconcile|answer\s+questions)\b/i;
 
+// ── Linear-time building blocks ──────────────────────────────────────────────
+// analyzeText is synchronous, so one slow regex stalls every request on the server. A
+// pattern that can begin anywhere inside a long run of its own characters, like
+// [\w.+-]+@ inside "1.1.1.1..." with no @, retries from each position and scans to the
+// end of the run every time: a crafted 15,000-character paste took 1.5 s. Starting only
+// where the run starts keeps the same matches, since any match from inside a run also
+// exists from its start, and makes each run cost one pass.
+// The part of an email address before the @.
+const EMAIL_LOCAL = String.raw`(?<![\w.+-])[\w.+-]+`;
+const EMAIL_WITH_DOMAIN = new RegExp(String.raw`${EMAIL_LOCAL}@([\w.-]+\.\w+)`, 'i');
+const GENERIC_PROVIDER_EMAIL = new RegExp(String.raw`${EMAIL_LOCAL}@(gmail|yahoo|hotmail|outlook)\.\w+`, 'i');
+
 const REQUEST_VERB = /\b(?:send|submit|provide|share|email|text|forward|upload|give|pay|purchase|buy|deposit|wire|transfer|remit|required?|must|need(?:ed)?|asked)\b/i;
 
 /**
@@ -133,20 +145,20 @@ const rules = [
       // Dollar amount helper: matches $1000, $1,000, $1000.00, $2,500.00
       // Reusable fragment: \$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?
       const patterns = [
-        /\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*\/?\s*(?:per\s+|a\s+)?(?:week|wk)\b/i,
-        /\$\s*\d{3}[,\d]*(?:\.\d{1,2})?\s*\/?\s*(?:per\s+|a\s+)?(?:day|daily)\b/i,
+        /\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:\/\s*)?(?:per\s+|a\s+)?(?:week|wk)\b/i,
+        /\$\s*\d{3}[,\d]*(?:\.\d{1,2})?\s*(?:\/\s*)?(?:per\s+|a\s+)?(?:day|daily)\b/i,
         /\bsix\s+figures?\b[^.]*\bno\s+experience\b/i,
         /\bno\s+experience\b[^.]*\bsix\s+figures?\b/i,
         // "earn/make [over|up to] $X [a|per] week" — flexible verb + modifier + time
-        /\b(?:earn|make|earning|making)\s+(?:over\s+|up\s+to\s+)?\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*\$?\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*)?(?:from\s+home|weekly|per\s+week|a\s+week|per\s+day|a\s+day|daily)\b/i,
+        /\b(?:earn|make|earning|making)\s+(?:over\s+|up\s+to\s+)?\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*(?:\$\s*)?\d{1,3}[,\d]*(?:\.\d{1,2})?\s*)?(?:from\s+home|weekly|per\s+week|a\s+week|per\s+day|a\s+day|daily)\b/i,
         // $X-$Y or $X to $Y per week/day (with decimal support)
-        /\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*\$?\s*|to\s+\$?\s*)\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:\w+\s+)?(?:per\s+|a\s+)?(?:week|wk|day|daily)\b/i,
+        /\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*(?:\$\s*)?|to\s+(?:\$\s*)?)\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:(?!\d)\w+\s+)?(?:per\s+|a\s+)?(?:week|wk|day|daily)\b/i,
         /\bmake\s+(?:over\s+|up\s+to\s+)?\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:from\s+home|weekly|per\s+week|a\s+week)\b/i,
         // High hourly + no experience combo
-        /\bno\s+experience\b[\s\S]{0,200}\$\s*[3-9]\d\s*(?:[-–\/]\s*\$?\s*\d+\s*)?(?:per\s+)?(?:hour|hr)\b/i,
-        /\$\s*[3-9]\d\s*(?:[-–\/]\s*\$?\s*\d+\s*)?(?:per\s+)?(?:hour|hr)\b[\s\S]{0,200}\bno\s+experience\b/i,
+        /\bno\s+experience\b[\s\S]{0,200}\$\s*[3-9]\d\s*(?:[-–\/]\s*(?:\$\s*)?\d+\s*)?(?:per\s+)?(?:hour|hr)\b/i,
+        /\$\s*[3-9]\d\s*(?:[-–\/]\s*(?:\$\s*)?\d+\s*)?(?:per\s+)?(?:hour|hr)\b[\s\S]{0,200}\bno\s+experience\b/i,
         // Dollar sign AFTER number: "100-500$ per day", "1000$ per week"
-        /\b\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\s*(?:[-–]\s*\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)*\s*\$\s*(?:per\s+|a\s+)?(?:day|daily|week|wk)\b/i,
+        /\b\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\s*(?:[-–]\s*\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\s*)?\$\s*(?:per\s+|a\s+)?(?:day|daily|week|wk)\b/i,
         // "Daily/weekly earning" BEFORE dollar amount
         /\b(?:daily|weekly|per\s+day)\s+(?:earning|income|pay|wage|salary)s?\b[^.]{0,40}\$\s*\d+/i,
         // "Earn X per day" with flexible dollar placement
@@ -279,9 +291,9 @@ const rules = [
         /\b(?:deposit|payment|fee)\s+(?:required|needed)\s+(?:before|upfront|to\s+start|to\s+begin)\b/i,
         /\b(?:pay|send|submit)\b[^.]{0,40}\$\s*\d+\s*(?:fee|deposit|payment)\b/i,
         // Training/course/certification fees in job postings
-        /\b(?:training|course|certification|program)\s+fee\s*(?::|of)?\s*\$\s*\d+/i,
+        /\b(?:training|course|certification|program)\s+fee\s*(?:(?::|of)\s*)?\$\s*\d+/i,
         /\$\s*\d+[^.]{0,30}\b(?:training|course|certification)\s+fee\b/i,
-        /\b(?:training|course)\s+(?:cost|investment|price)\s*(?::|of)?\s*\$\s*\d+/i,
+        /\b(?:training|course)\s+(?:cost|investment|price)\s*(?:(?::|of)\s*)?\$\s*\d+/i,
         // "deposit of $X" or "deposit: $X" (not salary deposit)
         /\b(?:security\s+)?deposit\s+(?:of|:)\s*\$\s*\d+/i,
         // "activation fee" / "one-time fee" to access job
@@ -474,9 +486,9 @@ const rules = [
     severity: 'medium',
     check(text) {
       const patterns = [
-        /\bthis\s+is\s+(?:not|n['']t)\s+a?\s*scam\b/i,
+        /\bthis\s+is\s+(?:not|n['']t)\s+(?:a\s*)?scam\b/i,
         /\bnot\s+a\s+scam\b/i,
-        /\b(?:100|one\s+hundred)\s*%?\s*(?:legit(?:imate)?|real|genuine)\b/i,
+        /\b(?:100|one\s+hundred)\s*(?:%\s*)?(?:legit(?:imate)?|real|genuine)\b/i,
         /\btrust\s+(?:me|us)\b/i,
         /\bI\s+(?:promise|assure|guarantee)\s+(?:you\s+)?(?:this\s+is|it'?s?)\s+(?:real|legit|legitimate)\b/i,
         /\bgullible\b/i,
@@ -553,8 +565,7 @@ const rules = [
     id: 'generic_email',
     severity: 'medium',
     check(text) {
-      const emailPattern = /[\w.+-]+@(gmail|yahoo|hotmail|outlook)\.\w+/i;
-      const match = text.match(emailPattern);
+      const match = text.match(GENERIC_PROVIDER_EMAIL);
       if (match) {
         return {
           rule: this.id,
@@ -604,7 +615,7 @@ const rules = [
       const hasWorkFromHome =
         /\b(?:remote|work\s+from\s+home|wfh|home-?based|done\s+at\s+home|from\s+home|at\s+home|work\s+remotely|from\s+(?:the\s+)?comfort\s+of\s+(?:your|their)\s+(?:own\s+)?home|work\s+(?:at|in)\s+(?:your|their)\s+(?:own\s+)?home)\b/i.test(text);
       const hasHighPay =
-        /\$\s*\d{3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–\/]\s*\$?\s*\d{3}[,\d]*(?:\.\d{1,2})?\s*)?(?:per\s+|a\s+)?(?:day|daily|week|wk)\b|\d{3,}\s*\$\s*(?:per\s+|a\s+)?(?:day|daily|week|wk)\b|\bhigh\s+(?:pay|salary|income|earning)\b|\btop\s+(?:pay|salary)\b|\bsix\s+figures?\b|\b(?:earn|make|earning)\s+(?:over\s+|up\s+to\s+)?\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*\$?\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*)?(?:per\s+|a\s+)?(?:week|day|daily)\b/i.test(
+        /\$\s*\d{3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–\/]\s*(?:\$\s*)?\d{3}[,\d]*(?:\.\d{1,2})?\s*)?(?:per\s+|a\s+)?(?:day|daily|week|wk)\b|(?<!\d)\d{3,}\s*\$\s*(?:per\s+|a\s+)?(?:day|daily|week|wk)\b|\bhigh\s+(?:pay|salary|income|earning)\b|\btop\s+(?:pay|salary)\b|\bsix\s+figures?\b|\b(?:earn|make|earning)\s+(?:over\s+|up\s+to\s+)?\$\s*\d{1,3}[,\d]*(?:\.\d{1,2})?\s*(?:[-–]\s*(?:\$\s*)?\d{1,3}[,\d]*(?:\.\d{1,2})?\s*)?(?:per\s+|a\s+)?(?:week|day|daily)\b/i.test(
           text
         );
       const hasNoExperience =
@@ -911,7 +922,7 @@ const rules = [
     severity: 'medium',
     check(text) {
       // Extract email domain
-      const emailMatch = text.match(/[\w.+-]+@([\w.-]+\.\w+)/i);
+      const emailMatch = text.match(EMAIL_WITH_DOMAIN);
       if (!emailMatch) return null;
 
       const emailDomain = emailMatch[1].toLowerCase();
@@ -970,4 +981,4 @@ function extractEvidence(text, matchIndex, matchLength) {
   return snippet;
 }
 
-module.exports = { rules };
+module.exports = { rules, EMAIL_WITH_DOMAIN };
