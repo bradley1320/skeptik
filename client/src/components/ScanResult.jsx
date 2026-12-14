@@ -36,7 +36,7 @@ function ScanResult({ result }) {
   // Stored scans come back as the uppercase Prisma enum; fresh ones are lowercase. getVerdict
   // takes either.
   const key = verdictKey(verdict)
-  const config = getVerdict(verdict)
+  const config = getVerdict(verdict, flags?.length)
 
   // Inconclusive state
   if (key === 'inconclusive') {

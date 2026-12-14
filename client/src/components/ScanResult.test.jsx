@@ -119,3 +119,21 @@ describe('ScanResult', () => {
     expect(screen.getByText(/reports signals, not verdicts/)).toBeInTheDocument()
   })
 })
+
+// Scores 80-95 are the same verdict as a clean 100, with a flag or two that did not raise the
+// level. The headline used to read "No red flags matched" directly above those flags.
+describe('ScanResult with flags under a clean verdict', () => {
+  it('does not deny the flags it is showing', () => {
+    const result = {
+      trustScore: 80,
+      verdict: 'safe',
+      flags: [{ rule: 'unrealistic_salary', severity: 'high', description: 'Unrealistic salary claim detected', evidence: '$500 per day' }],
+      metadata: { analyzedAt: '2025-01-15T12:00:00Z', rulesChecked: 22, flagsFound: 1 },
+    }
+    render(<ScanResult result={result} />)
+    expect(screen.getByText('Unrealistic salary claim detected')).toBeInTheDocument()
+    expect(screen.queryByText('No red flags matched')).not.toBeInTheDocument()
+    expect(screen.queryByText(/No known scam patterns matched/)).not.toBeInTheDocument()
+    expect(screen.getByText('Few red flags')).toBeInTheDocument()
+  })
+})

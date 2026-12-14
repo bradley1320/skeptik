@@ -73,11 +73,24 @@ export function verdictKey(verdict) {
   return String(verdict || '').toLowerCase()
 }
 
+// The `safe` verdict covers every score from 80 to 100, so it can carry a flag or two that were
+// not enough to raise the level. Its wording, "No red flags matched", then sat directly above the
+// flags it denied. A result with flags gets its own wording; the verdict, the neutral colour and
+// the blind-spot note stay the same.
+export const SAFE_WITH_FLAGS = {
+  ...VERDICTS.safe,
+  label: 'Few red flags',
+  shortLabel: 'Few flags',
+  flagsHeading:
+    'Some indicators matched, not enough to raise the risk level. This does not mean the posting is legitimate.',
+}
+
 // The single casing-tolerant entry point: 'SAFE' from an analytics row and 'safe' from a
 // normalised scan resolve to the same thing, and anything unrecognised degrades to inconclusive
-// rather than rendering blank.
-export function getVerdict(verdict) {
-  return VERDICTS[verdictKey(verdict)] || VERDICTS.inconclusive
+// rather than rendering blank. Pass the flag count wherever flags are shown alongside.
+export function getVerdict(verdict, flagCount = 0) {
+  const config = VERDICTS[verdictKey(verdict)] || VERDICTS.inconclusive
+  return config === VERDICTS.safe && flagCount > 0 ? SAFE_WITH_FLAGS : config
 }
 
 // INCONCLUSIVE is deliberately absent: that verdict is never persisted — scanner.controller.js
@@ -87,10 +100,11 @@ export const FILTERABLE_VERDICTS = ['safe', 'suspicious', 'likely_scam', 'scam']
 
 // Derived rather than written out, so the uppercase values the API validates stay in lockstep
 // with the lowercase keys, and a chip is always labelled the same as the badge it filters to.
+// The SAFE chip covers both badges above, so it is named for both.
 export const VERDICT_FILTERS = [
   { value: '', label: 'All' },
   ...FILTERABLE_VERDICTS.map((key) => ({
     value: key.toUpperCase(),
-    label: VERDICTS[key].shortLabel,
+    label: key === 'safe' ? 'Few or no flags' : VERDICTS[key].shortLabel,
   })),
 ]

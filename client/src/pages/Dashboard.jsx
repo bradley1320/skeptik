@@ -54,15 +54,15 @@ async function copyToClipboard(text) {
 }
 
 function ScanCard({ scan, isExpanded, onToggle, onShare, onUnshare }) {
+  const flagsCount = scan.metadata?.flagsFound ?? scan.flags?.length ?? 0
   // Normalized in services/scanner.js, but stay tolerant of the raw uppercase enum.
-  const verdictConfig = getVerdict(scan.verdict)
+  const verdictConfig = getVerdict(scan.verdict, flagsCount)
   // Colour the score by verdict, not by re-deriving the server's thresholds here. The old local
   // copy painted 80+ green, so the same scan showed a green score in this row and a neutral one
   // in the result card expanded directly beneath it.
   const scoreColor = verdictConfig.scoreClass
   const inputText = scan.inputText || scan.inputUrl || ''
   const truncated = inputText.length > 100 ? inputText.slice(0, 100) + '...' : inputText
-  const flagsCount = scan.metadata?.flagsFound ?? scan.flags?.length ?? 0
   const [copied, setCopied] = useState(false)
   const [shareMessage, setShareMessage] = useState(null)
 

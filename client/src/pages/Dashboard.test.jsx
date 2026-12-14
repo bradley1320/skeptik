@@ -114,9 +114,10 @@ describe('Dashboard', () => {
 
   it('never labels a clean verdict Safe, in the row or the filter chip', async () => {
     await withHistory()
-    // Two of them, and that is the point: the chip is now labelled the same as the badge it
-    // filters to, because both read from one module.
-    expect(screen.getAllByText('No flags')).toHaveLength(2)
+    // The badge on the clean row, and the chip that filters to it. The chip also covers 80-95
+    // scores that carry a flag or two, so it is named for both badges.
+    expect(screen.getByText('No flags')).toBeInTheDocument()
+    expect(screen.getByText('Few or no flags')).toBeInTheDocument()
     expect(screen.queryByText('Safe')).not.toBeInTheDocument()
   })
 })
