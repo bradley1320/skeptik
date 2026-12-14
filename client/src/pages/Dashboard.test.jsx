@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import Dashboard from './Dashboard'
@@ -15,7 +15,7 @@ vi.mock('../services/scanner', () => ({
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
 
 // recharts measures its container, which is 0x0 in jsdom, so the chart itself renders nothing.
-// Every assertion below is on a branch that renders no chart.
+// Every assertion below is on plain markup, never on anything recharts draws.
 const scan = {
   id: 's1',
   trustScore: 85,
@@ -110,6 +110,29 @@ describe('Dashboard', () => {
 
     await waitFor(() => expect(screen.getByText(/tok123/)).toBeInTheDocument())
     Object.defineProperty(navigator, 'clipboard', { value: original, configurable: true })
+  })
+
+  // The pie labelled its slices outside the chart, where a long name had no room: "Critical
+  // Risk (1)" ran past the card edge and showed as "l Risk (1)". Names and counts now sit in a
+  // legend list, which is plain markup and so renders even where the chart itself does not.
+  it('names every verdict and its count in the legend beside the pie', async () => {
+    await withHistory()
+    getAnalytics.mockResolvedValue({
+      totalScans: 4,
+      recentScanCount: 4,
+      avgTrustScore: 40,
+      scansOverTime: [],
+      verdictDistribution: [
+        { verdict: 'SCAM', count: 1 },
+        { verdict: 'LIKELY_SCAM', count: 3 },
+      ],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /analytics/i }))
+
+    const legend = await screen.findByRole('list', { name: /scans by verdict/i })
+    const rows = within(legend).getAllByRole('listitem').map((li) => li.textContent)
+    expect(rows).toEqual(['Critical Risk1', 'High Risk3'])
   })
 
   it('never labels a clean verdict Safe, in the row or the filter chip', async () => {

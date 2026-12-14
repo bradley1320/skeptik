@@ -388,28 +388,46 @@ export default function Dashboard() {
               <div className="relative z-10">
                 <h3 className="text-[12px] font-semibold text-ink-2 mb-3">Verdict Distribution</h3>
                 {analytics.verdictDistribution.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={200}>
-                    <PieChart>
-                      {/* Mapped to display labels first: nameKey drives both the slice label and
-                          the tooltip, and it used to be the raw enum — so the chart read
-                          "SAFE (12)" to the user. */}
-                      <Pie
-                        data={verdictSlices}
-                        dataKey="count"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={70}
-                        label={({ name, count }) => `${name} (${count})`}
-                        labelLine={false}
-                      >
-                        {verdictSlices.map((entry) => (
-                          <Cell key={entry.verdict} fill={entry.fill} />
-                        ))}
-                      </Pie>
-                      <Tooltip contentStyle={tooltipStyle} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  // Names and counts sit in a legend beside the pie, not on the slices: a label
+                  // drawn outside a slice has no room to wrap, so "Critical Risk (1)" ran past
+                  // the card edge and was cut to "l Risk (1)". Under sm the legend goes below
+                  // the pie, where a narrow phone still has room for each name on one line.
+                  <div className="flex flex-col sm:flex-row items-center gap-4 min-h-[200px]">
+                    <div className="w-[140px] h-[140px] shrink-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          {/* Mapped to display labels first: nameKey drives the tooltip, and it
+                              used to be the raw enum — so the chart read "SAFE (12)" to the user. */}
+                          <Pie
+                            data={verdictSlices}
+                            dataKey="count"
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            outerRadius={64}
+                          >
+                            {verdictSlices.map((entry) => (
+                              <Cell key={entry.verdict} fill={entry.fill} />
+                            ))}
+                          </Pie>
+                          <Tooltip contentStyle={tooltipStyle} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <ul aria-label="Scans by verdict" className="w-full sm:w-auto sm:flex-1 min-w-0 space-y-2">
+                      {verdictSlices.map((entry) => (
+                        <li key={entry.verdict} className="flex items-center gap-2 text-[12px] text-ink-2">
+                          <span
+                            aria-hidden="true"
+                            className="w-2.5 h-2.5 rounded-sm shrink-0"
+                            style={{ backgroundColor: entry.fill }}
+                          />
+                          <span className="min-w-0">{entry.name}</span>
+                          <span className="ml-auto pl-2 text-ink tabular-nums">{entry.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : (
                   <p className="text-ink-3 text-sm text-center py-16">No data yet</p>
                 )}
